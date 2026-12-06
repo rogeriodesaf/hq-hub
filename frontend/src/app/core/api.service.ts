@@ -343,6 +343,11 @@ export class ApiService {
     return this.http.get<PaginaResposta<ResultadoPesquisaCatalogo>>('/api/catalogo/pesquisa', { params });
   }
 
+  pesquisarCatalogoPublico(termo: string, pagina = 0, tamanho = 20) {
+    const params = new HttpParams().set('termo', termo).set('pagina', pagina).set('tamanho', tamanho);
+    return this.http.get<PaginaResposta<ResultadoPesquisaCatalogo>>('/api/catalogo-publico/pesquisa', { params });
+  }
+
   listarUsuarios(busca = '') {
     let params = new HttpParams();
     if (busca.trim()) {
@@ -1089,6 +1094,8 @@ export class ApiService {
     titulo: string;
     url: string;
     observacoes: string | null;
+    preco?: number | null;
+    dataCapturacaoPreco?: string | null;
   }) {
     return this.http.post<LinkEdicao>('/api/links-edicoes', dto);
   }

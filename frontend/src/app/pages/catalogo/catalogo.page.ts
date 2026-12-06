@@ -126,6 +126,7 @@ import {
               (keyup.enter)="buscarCatalogoCompleto()"
             />
           </label>
+          <p class="ajuda-consulta-ofertas">Digite parte do título. Depois escolha a edição para conferir lojas e preços registrados.</p>
           <button class="botao primario compacto botao-busca-catalogo" type="button" (click)="buscarCatalogoCompleto()" [disabled]="carregandoSeries()" aria-label="Buscar no catálogo">
             <svg lucideSearch size="18" aria-hidden="true"></svg>
             {{ carregandoSeries() ? 'Buscando...' : 'Buscar' }}
@@ -329,6 +330,15 @@ import {
                 }
               </span>
             </div>
+          </div>
+        }
+
+        @if (resultadosConsultados() && !serieSelecionada() && busca.trim()) {
+          <div class="compartilhar-consulta-catalogo">
+            <span>Compartilhar esta busca</span>
+            <a [href]="urlCompartilharWhatsApp()" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a [href]="urlCompartilharTelegram()" target="_blank" rel="noopener noreferrer">Telegram</a>
+            <button type="button" (click)="compartilharConsulta()">Instagram e outros apps</button>
           </div>
         }
 
@@ -739,30 +749,64 @@ import {
               ></div>
               @if (linksAmazonDetalhe().length || edicaoDetalhe()?.serie?.titulo) {
                 <div class="bloco-compra">
+                  <div class="cabecalho-comparador-ofertas">
+                    <div>
+                      <h3>Onde comprar esta edição</h3>
+                      <p>Confira a edição e o valor na loja antes de finalizar a compra.</p>
+                    </div>
+                    @if (menorPrecoDetalhe(); as menor) {
+                      <strong>Menor preço registrado: {{ formatarMoeda(menor.link.preco!) }}</strong>
+                    }
+                  </div>
                   @if (edicaoDetalhe()?.precoCapa) {
                     <p class="preco-capa-referencia">
                       <span class="preco-capa-valor">{{ formatarMoeda(edicaoDetalhe()?.precoCapa || 0) }}</span>
                       <span class="preco-capa-rotulo">preço de capa</span>
                     </p>
                   }
-                  <div class="acoes-detalhe-edicao">
-                    @for (link of linksAmazonDetalhe(); track link.id) {
-                      <a class="botao compacto botao-amazon" [href]="link.url" target="_blank" rel="noreferrer" [attr.aria-label]="link.titulo || 'Comprar na Amazon'">
-                        <span>Comprar na</span>
-                        <span class="amazon-marca" aria-hidden="true">amazon</span>
-                        @if (link.preco) {
-                          <span class="amazon-preco">R$ {{ link.preco | number:'1.2-2':'pt-BR' }}</span>
-                        }
-                      </a>
-                      @if (link.preco && link.dataCapturacaoPreco) {
-                        <span class="preco-captura-data">capturado em {{ link.dataCapturacaoPreco | date:'dd/MM/yyyy' }}</span>
-                      }
+                  <div class="lista-ofertas-edicao">
+                    @for (oferta of ofertasDetalhe(); track oferta.link.id) {
+                      <div class="oferta-edicao" [class.melhor-oferta]="menorPrecoDetalhe()?.link?.id === oferta.link.id">
+                        <div>
+                          <strong>{{ oferta.loja }}</strong>
+                          @if (oferta.precoAtual) {
+                            <span class="preco-oferta">{{ formatarMoeda(oferta.link.preco!) }}</span>
+                            <small>Preço registrado em {{ oferta.link.dataCapturacaoPreco | date:'dd/MM/yyyy' }}</small>
+                          } @else if (oferta.link.preco) {
+                            <small>Preço anterior; consulte o valor atual na loja.</small>
+                          } @else {
+                            <small>Preço disponível na loja.</small>
+                          }
+                        </div>
+                        <a class="botao secundario compacto" [href]="oferta.link.url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Ver oferta na ' + oferta.loja">Ver na loja <svg lucideArrowUpRight size="15" aria-hidden="true"></svg></a>
+                      </div>
+                    } @empty {
+                      <p class="texto-suave">Ainda não há ofertas vinculadas a esta edição.</p>
                     }
-                    @if (edicaoDetalhe()?.serie?.titulo) {
-                      <a class="botao compacto botao-ml" [href]="urlBuscaMercadoLivre()" target="_blank" rel="noreferrer" aria-label="Buscar no Mercado Livre">
-                        <span class="ml-marca">Mercado Livre</span>
-                      </a>
-                    }
+                  </div>
+                  <div class="buscas-lojas-edicao">
+                    <span>Pesquisar em outras lojas:</span>
+                    <a [href]="urlBuscaMercadoLivre()" target="_blank" rel="noopener noreferrer">Mercado Livre <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
+                    <a [href]="urlBuscaAmazon()" target="_blank" rel="noopener noreferrer">Amazon <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
+                  </div>
+                  @if (podeEditarCatalogo()) {
+                    <details class="cadastro-oferta-edicao">
+                      <summary>Registrar oferta verificada</summary>
+                      <div class="grade-formulario">
+                        <label>Loja<input [(ngModel)]="novaOfertaLoja" maxlength="255" placeholder="Nome da loja" /></label>
+                        <label>Link direto da edição<input [(ngModel)]="novaOfertaUrl" type="url" placeholder="https://..." /></label>
+                        <label>Preço (R$)<input [(ngModel)]="novaOfertaPreco" type="number" min="0.01" step="0.01" /></label>
+                        <label>Data da consulta<input [(ngModel)]="novaOfertaData" type="date" /></label>
+                      </div>
+                      <button class="botao primario compacto" type="button" (click)="salvarOfertaVerificada()" [disabled]="salvandoOferta()">{{ salvandoOferta() ? 'Salvando...' : 'Salvar oferta' }}</button>
+                    </details>
+                  }
+                  <p class="aviso-precos-ofertas">O menor preço considera apenas ofertas com valor registrado hoje. Frete e promoções podem alterar o total.</p>
+                  <div class="compartilhar-consulta-catalogo">
+                    <span>Compartilhar consulta</span>
+                    <a [href]="urlCompartilharWhatsApp(edicaoDetalhe()?.id)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    <a [href]="urlCompartilharTelegram(edicaoDetalhe()?.id)" target="_blank" rel="noopener noreferrer">Telegram</a>
+                    <button type="button" (click)="compartilharConsulta(edicaoDetalhe()?.id)">Instagram e outros apps</button>
                   </div>
                   @if (linksAmazonDetalhe().length) {
                     <p class="aviso-link-associado">Publicidade · link de associado Amazon. Como associado da Amazon, eu ganho com compras qualificadas.</p>
@@ -1531,6 +1575,30 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly erroMapaBrasilDetalhe = signal(false);
   readonly publicacaoHistoriasAberta = signal<number | null>(null);
   readonly linksDetalhe = signal<LinkEdicao[]>([]);
+  readonly dataHojeOfertas = signal(new Date().toDateString());
+  readonly salvandoOferta = signal(false);
+  novaOfertaLoja = '';
+  novaOfertaUrl = '';
+  novaOfertaPreco: number | null = null;
+  novaOfertaData = new Date().toLocaleDateString('en-CA');
+  readonly ofertasDetalhe = computed(() => this.linksDetalhe()
+    .filter((link) => (link.tipo === 'AMAZON' || link.tipo === 'COMPRA') && /^https:\/\//i.test(link.url))
+    .map((link) => {
+      let host = '';
+      try { host = new URL(link.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* URL inválida */ }
+      const loja = link.tipo === 'AMAZON' ? 'Amazon'
+        : host.includes('mercadolivre.') ? 'Mercado Livre'
+        : host.includes('panini.') ? 'Panini'
+        : host.includes('pipocaenanquim.') ? 'Pipoca & Nanquim'
+        : host || link.titulo || 'Loja';
+      const data = link.dataCapturacaoPreco ? new Date(`${link.dataCapturacaoPreco}T00:00:00`) : null;
+      const precoAtual = !!link.preco && link.preco > 0 && !!data && !Number.isNaN(data.getTime())
+        && data.toDateString() === this.dataHojeOfertas();
+      return { link, loja, precoAtual };
+    })
+    .sort((a, b) => Number(b.precoAtual) - Number(a.precoAtual)
+      || (a.precoAtual && b.precoAtual ? a.link.preco! - b.link.preco! : a.loja.localeCompare(b.loja))));
+  readonly menorPrecoDetalhe = computed(() => this.ofertasDetalhe().find((oferta) => oferta.precoAtual) || null);
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
   readonly detalheComicVineInterno = signal<EdicaoComicVine | null>(null);
@@ -1643,7 +1711,10 @@ export class CatalogoPage implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.carregarEstatisticasCatalogo();
-    this.temporizadorEstatisticas = setInterval(() => this.carregarEstatisticasCatalogo(), 60_000);
+    this.temporizadorEstatisticas = setInterval(() => {
+      this.carregarEstatisticasCatalogo();
+      this.dataHojeOfertas.set(new Date().toDateString());
+    }, 60_000);
 
     const edicaoIdRota = Number(this.rota.snapshot.paramMap.get('id'));
     this.paginaEdicaoPublica = Number.isFinite(edicaoIdRota) && edicaoIdRota > 0;
@@ -1667,6 +1738,13 @@ export class CatalogoPage implements OnInit, OnDestroy {
     if (Number.isFinite(serieId) && serieId > 0) {
       const paginaInicial = Math.max(0, Number(this.rota.snapshot.queryParamMap.get('pagina')) || 0);
       this.carregarEdicoesDaSerieImportada(serieId, paginaInicial);
+    }
+
+    const buscaCompartilhada = this.rota.snapshot.queryParamMap.get('busca')?.trim();
+    if (buscaCompartilhada && !serieId) {
+      this.buscaSeries = buscaCompartilhada;
+      this.busca = buscaCompartilhada;
+      this.buscarResultados(0);
     }
 
     this.rota.queryParamMap.subscribe((parametros) => {
@@ -2240,7 +2318,8 @@ export class CatalogoPage implements OnInit, OnDestroy {
     }
 
     this.historicoDetalhes.set([]);
-    this.abrirDetalhePorId(resultado.id);
+    if (this.autenticado()) this.abrirDetalhePorId(resultado.id);
+    else this.abrirDetalhePublico(resultado.id);
   }
 
   abrirModalAdicionarNaEstante(resultado: ResultadoPesquisaCatalogo) {
@@ -2483,7 +2562,81 @@ export class CatalogoPage implements OnInit, OnDestroy {
   urlBuscaMercadoLivre() {
     const titulo = this.edicaoDetalhe()?.serie?.titulo;
     if (!titulo) return '#';
-    return `https://lista.mercadolivre.com.br/${encodeURIComponent(titulo)}`;
+    const numero = this.edicaoDetalhe()?.numero || '';
+    return `https://lista.mercadolivre.com.br/${encodeURIComponent(`${titulo} ${numero}`.trim())}`;
+  }
+
+  urlBuscaAmazon() {
+    const edicao = this.edicaoDetalhe();
+    const termo = `${edicao?.serie?.titulo || ''} ${edicao?.numero || ''}`.trim();
+    return `https://www.amazon.com.br/s?k=${encodeURIComponent(termo)}`;
+  }
+
+  salvarOfertaVerificada() {
+    const edicao = this.edicaoDetalhe();
+    const loja = this.novaOfertaLoja.trim();
+    const url = this.novaOfertaUrl.trim();
+    const preco = Number(this.novaOfertaPreco);
+    if (!edicao || !this.podeEditarCatalogo() || this.salvandoOferta()) return;
+    if (!loja || !/^https:\/\//i.test(url) || !Number.isFinite(preco) || preco <= 0 || !this.novaOfertaData) {
+      this.mensagem.set('Informe loja, link HTTPS, preço positivo e data da consulta.');
+      return;
+    }
+    this.salvandoOferta.set(true);
+    this.api.cadastrarLinkEdicao({
+      edicaoId: edicao.id,
+      tipo: 'COMPRA',
+      titulo: loja,
+      url,
+      observacoes: 'Oferta verificada por colaborador.',
+      preco,
+      dataCapturacaoPreco: this.novaOfertaData,
+    }).subscribe({
+      next: (link) => {
+        this.linksDetalhe.update((links) => [...links, link]);
+        this.novaOfertaLoja = '';
+        this.novaOfertaUrl = '';
+        this.novaOfertaPreco = null;
+        this.salvandoOferta.set(false);
+        this.mensagem.set('Oferta registrada. Confira o preço novamente antes de comprar.');
+      },
+      error: () => {
+        this.salvandoOferta.set(false);
+        this.mensagem.set('Não foi possível registrar a oferta. Confira os dados e tente novamente.');
+      },
+    });
+  }
+
+  private urlConsulta(edicaoId?: number | null) {
+    if (edicaoId) return this.compartilhamento.urlEdicao(edicaoId);
+    return `${environment.publicUrl}/catalogo?busca=${encodeURIComponent(this.busca.trim())}`;
+  }
+
+  private textoConsulta(edicaoId?: number | null) {
+    return edicaoId && this.edicaoDetalhe()
+      ? `Confira onde comprar ${this.tituloEdicao(this.edicaoDetalhe()!)} no Coleciona HQ.`
+      : `Confira as edições encontradas para ${this.busca.trim()} no Coleciona HQ.`;
+  }
+
+  urlCompartilharWhatsApp(edicaoId?: number | null) {
+    return `https://wa.me/?text=${encodeURIComponent(`${this.textoConsulta(edicaoId)} ${this.urlConsulta(edicaoId)}`)}`;
+  }
+
+  urlCompartilharTelegram(edicaoId?: number | null) {
+    return `https://t.me/share/url?url=${encodeURIComponent(this.urlConsulta(edicaoId))}&text=${encodeURIComponent(this.textoConsulta(edicaoId))}`;
+  }
+
+  async compartilharConsulta(edicaoId?: number | null) {
+    try {
+      const resultado = await this.compartilhamento.compartilhar({
+        title: 'Consulta de HQs | Coleciona HQ',
+        text: this.textoConsulta(edicaoId),
+        url: this.urlConsulta(edicaoId),
+      });
+      if (resultado === 'copiado') this.mensagem.set('Link copiado. Cole no Instagram ou em outro aplicativo.');
+    } catch {
+      this.mensagem.set('Não foi possível compartilhar a consulta agora.');
+    }
   }
 
   urlCapaPublicacao(publicacao: PublicacaoHistoria) {
@@ -4232,7 +4385,9 @@ export class CatalogoPage implements OnInit, OnDestroy {
       return;
     }
 
-    this.api.pesquisarCatalogo(termo, pagina, this.tamanhoResultados).subscribe({
+    (this.autenticado()
+      ? this.api.pesquisarCatalogo(termo, pagina, this.tamanhoResultados)
+      : this.api.pesquisarCatalogoPublico(termo, pagina, this.tamanhoResultados)).subscribe({
       next: (resposta) => {
         if (sequencia !== this.sequenciaBuscaResultados) return;
         this.resultadosCatalogo.set(resposta);

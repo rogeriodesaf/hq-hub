@@ -17,6 +17,8 @@ public class LinkEdicaoMapper {
         link.setTitulo(dto.titulo());
         link.setUrl(dto.url());
         link.setObservacoes(dto.observacoes());
+        link.setPreco(dto.preco());
+        link.setDataCapturacaoPreco(dto.dataCapturacaoPreco());
         return link;
     }
 

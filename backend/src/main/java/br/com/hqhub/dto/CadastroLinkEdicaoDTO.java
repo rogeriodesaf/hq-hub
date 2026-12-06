@@ -1,5 +1,8 @@
 package br.com.hqhub.dto;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 import br.com.hqhub.entity.TipoLinkEdicao;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,5 +24,7 @@ public record CadastroLinkEdicaoDTO(
         String url,
 
         @Size(max = 1000, message = "Observações devem ter no máximo 1000 caracteres.")
-        String observacoes) {
+        String observacoes,
+        BigDecimal preco,
+        LocalDate dataCapturacaoPreco) {
 }

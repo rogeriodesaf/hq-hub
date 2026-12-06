@@ -5,9 +5,12 @@ import java.util.List;
 import br.com.hqhub.dto.EstatisticasCatalogoDTO;
 import br.com.hqhub.repository.EdicaoRepository;
 import br.com.hqhub.repository.SerieRepository;
+import br.com.hqhub.service.PesquisaCatalogoService;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import br.com.hqhub.entity.TipoSerie;
 import jakarta.ws.rs.core.CacheControl;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -30,12 +33,24 @@ public class CatalogoPublicoResource {
 
     private final SerieRepository serieRepository;
     private final EdicaoRepository edicaoRepository;
+    private final PesquisaCatalogoService pesquisaCatalogoService;
 
     public CatalogoPublicoResource(
             SerieRepository serieRepository,
-            EdicaoRepository edicaoRepository) {
+            EdicaoRepository edicaoRepository,
+            PesquisaCatalogoService pesquisaCatalogoService) {
         this.serieRepository = serieRepository;
         this.edicaoRepository = edicaoRepository;
+        this.pesquisaCatalogoService = pesquisaCatalogoService;
+    }
+
+    @GET
+    @Path("/pesquisa")
+    public Response pesquisar(@QueryParam("termo") String termo,
+            @QueryParam("pagina") Integer pagina, @QueryParam("tamanho") Integer tamanho) {
+        String busca = termo == null ? "" : termo.trim();
+        if (busca.length() > 120) busca = busca.substring(0, 120);
+        return Response.ok(pesquisaCatalogoService.pesquisarCatalogo(busca, pagina, tamanho, TipoSerie.BRASILEIRA)).build();
     }
 
     @GET

@@ -38,6 +38,15 @@ public class PesquisaCatalogoService {
         int tamanhoTratado = tratarTamanho(tamanho);
         TipoSerie tipoTratado = tipoSerie == null ? TipoSerie.BRASILEIRA : tipoSerie;
         long totalInternos = edicaoRepository.contarComBusca(null, termo, tipoTratado);
+        if (totalInternos == 0) {
+            var seriesSemelhantes = edicaoRepository.buscarIdsSeriesSemelhantes(termo.trim(), tipoTratado);
+            long totalSemelhantes = edicaoRepository.contarPorSeries(seriesSemelhantes);
+            return new PaginaRespostaDTO<>(
+                    edicaoRepository.buscarPorSeries(seriesSemelhantes, paginaTratada, tamanhoTratado)
+                            .stream().map(this::paraResultadoInterno).toList(),
+                    paginaTratada, tamanhoTratado, totalSemelhantes,
+                    (int) Math.ceil((double) totalSemelhantes / tamanhoTratado));
+        }
         int totalPaginasInternas = (int) Math.ceil((double) totalInternos / tamanhoTratado);
         List<ResultadoPesquisaCatalogoDTO> internos = edicaoRepository
                 .buscarPaginado(null, termo, paginaTratada, tamanhoTratado, tipoTratado)

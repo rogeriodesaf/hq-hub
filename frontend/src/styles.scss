@@ -560,6 +560,87 @@ img {
   gap: 10px;
 }
 
+.ajuda-consulta-ofertas {
+  width: 100%;
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
+.cabecalho-comparador-ofertas {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cabecalho-comparador-ofertas h3 { margin: 0; font-size: 1.08rem; }
+.cabecalho-comparador-ofertas p,
+.aviso-precos-ofertas { margin: 4px 0 0; color: var(--texto-suave); font-size: 0.81rem; }
+.cabecalho-comparador-ofertas > strong { color: var(--marca-escura); font-size: 0.92rem; }
+
+.lista-ofertas-edicao { display: grid; gap: 8px; }
+.cadastro-oferta-edicao { padding-top: 8px; border-top: 1px solid var(--borda); }
+.cadastro-oferta-edicao summary { cursor: pointer; color: var(--marca-escura); font-weight: 700; }
+.cadastro-oferta-edicao .grade-formulario { margin: 12px 0; }
+.oferta-edicao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  min-width: 0;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+.oferta-edicao.melhor-oferta { border-color: var(--marca); background: var(--superficie-2); }
+.oferta-edicao > div { display: grid; gap: 2px; min-width: 0; }
+.oferta-edicao strong { overflow-wrap: anywhere; }
+.oferta-edicao small { color: var(--texto-suave); }
+.oferta-edicao .preco-oferta { color: var(--marca-escura); font-weight: 800; }
+.oferta-edicao .botao { flex-shrink: 0; }
+
+.buscas-lojas-edicao,
+.compartilhar-consulta-catalogo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+  color: var(--texto-suave);
+  font-size: 0.86rem;
+}
+.buscas-lojas-edicao a,
+.compartilhar-consulta-catalogo a,
+.compartilhar-consulta-catalogo button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+  cursor: pointer;
+}
+.buscas-lojas-edicao a:hover,
+.compartilhar-consulta-catalogo a:hover,
+.compartilhar-consulta-catalogo button:hover { border-color: var(--marca); color: var(--marca-escura); }
+.buscas-lojas-edicao a:focus-visible,
+.compartilhar-consulta-catalogo a:focus-visible,
+.compartilhar-consulta-catalogo button:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .oferta-edicao { align-items: stretch; flex-direction: column; }
+  .oferta-edicao .botao { align-self: flex-start; width: auto; }
+  .buscas-lojas-edicao > span,
+  .compartilhar-consulta-catalogo > span { flex-basis: 100%; }
+}
+
 .acoes-cabecalho-estante {
   display: flex;
   align-items: center;

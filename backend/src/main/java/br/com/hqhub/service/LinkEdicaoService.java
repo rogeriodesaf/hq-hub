@@ -2,6 +2,7 @@ package br.com.hqhub.service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.time.LocalDate;
 
 import br.com.hqhub.dto.AtualizacaoLinkEdicaoDTO;
 import br.com.hqhub.dto.CadastroLinkEdicaoDTO;
@@ -35,6 +36,14 @@ public class LinkEdicaoService {
     @Transactional
     public LinkEdicaoRespostaDTO cadastrar(CadastroLinkEdicaoDTO dto) {
         Edicao edicao = buscarEdicaoPorId(dto.edicaoId());
+
+        if ((dto.preco() == null) != (dto.dataCapturacaoPreco() == null)
+                || (dto.preco() != null && (dto.preco().signum() <= 0
+                    || dto.dataCapturacaoPreco().isAfter(LocalDate.now())
+                    || (dto.tipo() != br.com.hqhub.entity.TipoLinkEdicao.AMAZON
+                        && dto.tipo() != br.com.hqhub.entity.TipoLinkEdicao.COMPRA)))) {
+            throw new RegraNegocioException("Informe preço positivo e data válida para links de compra.");
+        }
 
         if (linkEdicaoRepository.existePorEdicaoEUrl(dto.edicaoId(), dto.url())) {
             throw new RegraNegocioException("Esta URL já está cadastrada para esta edição.");

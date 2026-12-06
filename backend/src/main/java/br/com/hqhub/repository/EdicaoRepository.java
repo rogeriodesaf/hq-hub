@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Comparator;
 
 import br.com.hqhub.entity.Edicao;
 import br.com.hqhub.entity.TipoSerie;
@@ -332,6 +333,59 @@ public class EdicaoRepository implements PanacheRepository<Edicao> {
         Number total = (Number) query.getSingleResult();
         return total.longValue();
     }
+
+    /** Sugestões conservadoras quando a busca literal não encontrou nenhuma edição. */
+    public List<Long> buscarIdsSeriesSemelhantes(String busca, TipoSerie tipoSerie) {
+        String normalizado = normalizarCompacto(busca);
+        if (normalizado.length() < 4) return List.of();
+        String inicial = normalizado.substring(0, 1);
+        @SuppressWarnings("unchecked")
+        List<Object[]> candidatas = entityManager.createNativeQuery("""
+                select s.id, s.titulo from series s
+                 where s.tipo_serie = :tipo
+                   and left(regexp_replace(lower(translate(s.titulo, :acentos, :semAcentos)),
+                       '[^a-z0-9]+', '', 'g'), 1) = :inicial
+                 order by s.titulo limit 600
+                """)
+                .setParameter("tipo", tipoSerie.name())
+                .setParameter("acentos", ACENTOS)
+                .setParameter("semAcentos", SEM_ACENTOS)
+                .setParameter("inicial", inicial)
+                .getResultList();
+        return candidatas.stream()
+                .map(c -> new SerieSemelhante(((Number) c[0]).longValue(),
+                        distanciaEdicao(normalizado, normalizarCompacto((String) c[1]))))
+                .filter(c -> c.distancia() <= Math.max(2, normalizado.length() / 5))
+                .sorted(Comparator.comparingInt(SerieSemelhante::distancia))
+                .limit(3).map(SerieSemelhante::id).toList();
+    }
+
+    public long contarPorSeries(List<Long> ids) {
+        return ids.isEmpty() ? 0 : count("serie.id in ?1", ids);
+    }
+
+    public List<Edicao> buscarPorSeries(List<Long> ids, int pagina, int tamanho) {
+        if (ids.isEmpty()) return List.of();
+        return find("serie.id in ?1 order by serie.titulo, numero", ids)
+                .page(Page.of(pagina, tamanho)).list();
+    }
+
+    private int distanciaEdicao(String a, String b) {
+        int[] anterior = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) anterior[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int[] atual = new int[b.length() + 1];
+            atual[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                atual[j] = Math.min(Math.min(atual[j - 1] + 1, anterior[j] + 1),
+                        anterior[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            }
+            anterior = atual;
+        }
+        return anterior[b.length];
+    }
+
+    private record SerieSemelhante(Long id, int distancia) {}
 
     private String sqlBusca(Long serieId, List<String> termos, boolean contar, TipoSerie tipoSerie) {
         String select = contar ? "select count(*)" : "select ed.*";
