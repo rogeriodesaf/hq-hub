@@ -774,19 +774,14 @@ import {
                   }
                   <div class="lista-ofertas-edicao" aria-label="Lojas e preços desta edição">
                     @for (loja of lojasParaConsultar(); track loja.linkId ?? loja.nome) {
-                      <a class="oferta-edicao" [class.melhor-oferta]="loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId" [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome + (loja.preco != null ? ', ' + formatarMoeda(loja.preco) : ', preço indisponível')">
+                      <a class="oferta-edicao" [class.melhor-oferta]="loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId" [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome + (loja.preco != null ? ', ' + formatarMoeda(loja.preco) : ', sem preço identificado')">
                         <span class="oferta-loja-identidade">
-                          <strong>{{ loja.nome }}</strong>
+                          <strong>{{ loja.nome }} — {{ loja.preco != null ? formatarMoeda(loja.preco) : 'Sem preço identificado' }}</strong>
                           <small>{{ loja.acao }}</small>
                           @if (loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId) { <small class="menor-oferta-rotulo">Menor preço desta edição</small> }
                         </span>
                         <span class="oferta-loja-valor">
-                          @if (loja.preco != null) {
-                            <strong class="preco-oferta">{{ formatarMoeda(loja.preco) }}</strong>
-                            @if (loja.consultadoEm) { <small>{{ loja.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small> }
-                          } @else {
-                            <small>Preço indisponível</small>
-                          }
+                          @if (loja.consultadoEm) { <small>{{ loja.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small> }
                         </span>
                         <svg lucideArrowUpRight size="15" aria-hidden="true"></svg>
                       </a>
@@ -1626,8 +1621,13 @@ export class CatalogoPage implements OnInit, OnDestroy {
     const ofertas = this.ofertasDetalhe();
     const usadas = new Set<number>();
     const principais = lojas.map((loja) => {
-      const oferta = ofertas.find((item) => item.loja === loja.nome);
-      if (oferta) usadas.add(oferta.link.id);
+      const ofertasDaLoja = ofertas.filter((item) => item.loja.toLocaleLowerCase() === loja.nome.toLocaleLowerCase());
+      const comPreco = ofertasDaLoja.filter((item) => item.precoExibido != null && item.precoExibido > 0);
+      const oferta = (comPreco.length ? comPreco : ofertasDaLoja)
+        .reduce<(typeof ofertas)[number] | null>((menor, atual) =>
+          !menor || (atual.precoExibido != null && (menor.precoExibido == null || atual.precoExibido < menor.precoExibido))
+            ? atual : menor, null);
+      ofertasDaLoja.forEach((item) => usadas.add(item.link.id));
       return {
         ...loja,
         url: oferta?.link.url || loja.url,
@@ -1637,15 +1637,25 @@ export class CatalogoPage implements OnInit, OnDestroy {
         linkId: oferta?.link.id ?? null,
       };
     });
-    const outras = ofertas.filter((oferta) => !usadas.has(oferta.link.id)).map((oferta) => ({
-      nome: oferta.loja,
-      url: oferta.link.url,
-      acao: 'Ver produto',
-      parceiro: false,
-      preco: oferta.precoExibido,
-      consultadoEm: oferta.precoAoVivo?.consultadoEm || (oferta.precoAtual ? oferta.link.dataCapturacaoPreco : null),
-      linkId: oferta.link.id,
-    }));
+    const outrasPorLoja = new Map<string, (typeof ofertas)[number][]>();
+    ofertas.filter((oferta) => !usadas.has(oferta.link.id)).forEach((oferta) => {
+      outrasPorLoja.set(oferta.loja, [...(outrasPorLoja.get(oferta.loja) || []), oferta]);
+    });
+    const outras = Array.from(outrasPorLoja.values()).map((ofertasDaLoja) => {
+      const comPreco = ofertasDaLoja.filter((oferta) => oferta.precoExibido != null && oferta.precoExibido > 0);
+      const oferta = (comPreco.length ? comPreco : ofertasDaLoja)
+        .reduce((menor, atual) => atual.precoExibido != null
+          && (menor.precoExibido == null || atual.precoExibido < menor.precoExibido) ? atual : menor);
+      return {
+        nome: oferta.loja,
+        url: oferta.link.url,
+        acao: 'Ver produto',
+        parceiro: false,
+        preco: oferta.precoExibido,
+        consultadoEm: oferta.precoAoVivo?.consultadoEm || (oferta.precoAtual ? oferta.link.dataCapturacaoPreco : null),
+        linkId: oferta.link.id,
+      };
+    });
     return [...principais, ...outras];
   });
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
