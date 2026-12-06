@@ -585,24 +585,28 @@ img {
 .cadastro-oferta-edicao summary { cursor: pointer; color: var(--marca-escura); font-weight: 700; }
 .cadastro-oferta-edicao .grade-formulario { margin: 12px 0; }
 .oferta-edicao {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 15px;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
   min-width: 0;
   border: 1px solid var(--borda);
   border-radius: 10px;
   background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
 }
+.oferta-edicao:hover { border-color: var(--marca); }
+.oferta-edicao:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
 .oferta-edicao.melhor-oferta { border-color: var(--marca); background: var(--superficie-2); }
-.oferta-edicao > div { display: grid; gap: 2px; min-width: 0; }
+.oferta-loja-identidade,
+.oferta-loja-valor { display: grid; gap: 2px; min-width: 0; }
+.oferta-loja-valor { text-align: right; }
 .oferta-edicao strong { overflow-wrap: anywhere; }
 .oferta-edicao small { color: var(--texto-suave); }
 .oferta-edicao .preco-oferta { color: var(--marca-escura); font-weight: 800; }
-.oferta-edicao .botao { flex-shrink: 0; }
 
-.buscas-lojas-edicao,
 .compartilhar-consulta-catalogo {
   display: flex;
   align-items: center;
@@ -612,7 +616,6 @@ img {
   color: var(--texto-suave);
   font-size: 0.86rem;
 }
-.buscas-lojas-edicao a,
 .compartilhar-consulta-catalogo a,
 .compartilhar-consulta-catalogo button {
   display: inline-flex;
@@ -627,18 +630,12 @@ img {
   text-decoration: none;
   cursor: pointer;
 }
-.buscas-lojas-edicao a:hover,
 .compartilhar-consulta-catalogo a:hover,
 .compartilhar-consulta-catalogo button:hover { border-color: var(--marca); color: var(--marca-escura); }
-.buscas-lojas-edicao a small { color: var(--texto-suave); font-size: 0.72rem; }
-.buscas-lojas-edicao a:focus-visible,
 .compartilhar-consulta-catalogo a:focus-visible,
 .compartilhar-consulta-catalogo button:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
 
 @media (max-width: 600px) {
-  .oferta-edicao { align-items: stretch; flex-direction: column; }
-  .oferta-edicao .botao { align-self: flex-start; width: auto; }
-  .buscas-lojas-edicao > span,
   .compartilhar-consulta-catalogo > span { flex-basis: 100%; }
 }
 

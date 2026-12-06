@@ -753,7 +753,7 @@ import {
                   <div class="cabecalho-comparador-ofertas">
                     <div>
                       <h3>Onde comprar esta edição</h3>
-                      <p>Confira a edição e o valor na loja antes de finalizar a compra.</p>
+                      <p>Compare os preços disponíveis e confirme a edição na loja antes de comprar.</p>
                     </div>
                     @if (menorPrecoDetalhe(); as menor) {
                       <strong>Menor preço verificado: {{ formatarMoeda(menor.precoExibido!) }}</strong>
@@ -765,37 +765,22 @@ import {
                       <span class="preco-capa-rotulo">preço de capa</span>
                     </p>
                   }
-                  <div class="lista-ofertas-edicao">
-                    @for (oferta of ofertasDetalhe(); track oferta.link.id) {
-                      <div class="oferta-edicao" [class.melhor-oferta]="menorPrecoDetalhe()?.link?.id === oferta.link.id">
-                        <div>
-                          <strong>{{ oferta.loja }}</strong>
-                          @if (oferta.precoAoVivo) {
-                            <span class="preco-oferta">{{ formatarMoeda(oferta.precoExibido!) }}</span>
-                            <small>Preço do site consultado em {{ oferta.precoAoVivo.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small>
-                          } @else if (oferta.precoAtual) {
-                            <span class="preco-oferta">{{ formatarMoeda(oferta.precoExibido!) }}</span>
-                            <small>Preço registrado em {{ oferta.link.dataCapturacaoPreco | date:'dd/MM/yyyy' }}</small>
-                          } @else if (oferta.link.preco) {
-                            <small>Último preço registrado: {{ formatarMoeda(oferta.link.preco) }} em {{ oferta.link.dataCapturacaoPreco | date:'dd/MM/yyyy' }}. Consulte o valor atual na loja.</small>
-                          } @else {
-                            <small>Não foi possível confirmar o preço neste site.</small>
-                          }
-                        </div>
-                        <a class="botao secundario compacto" [href]="oferta.link.url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Ver oferta na ' + oferta.loja">Ver na loja <svg lucideArrowUpRight size="15" aria-hidden="true"></svg></a>
-                      </div>
-                    } @empty {
-                      <p class="texto-suave">Ainda não há ofertas vinculadas a esta edição.</p>
-                    }
-                  </div>
                   @if (consultandoPrecos()) {
                     <p class="aviso-precos-ofertas" role="status">Consultando preços nas páginas dos produtos...</p>
                   }
-                  <div class="buscas-lojas-edicao">
-                    <span>Consulte também estas lojas (preços não verificados):</span>
-                    @for (loja of lojasParaConsultar(); track loja.nome) {
-                      <a [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome">
-                        {{ loja.nome }} <small>{{ loja.acao }}</small> <svg lucideArrowUpRight size="14" aria-hidden="true"></svg>
+                  <div class="lista-ofertas-edicao" aria-label="Lojas e preços desta edição">
+                    @for (loja of lojasParaConsultar(); track loja.linkId ?? loja.nome) {
+                      <a class="oferta-edicao" [class.melhor-oferta]="loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId" [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome + (loja.preco != null ? ', ' + formatarMoeda(loja.preco) : ', preço indisponível')">
+                        <span class="oferta-loja-identidade"><strong>{{ loja.nome }}</strong><small>{{ loja.acao }}</small></span>
+                        <span class="oferta-loja-valor">
+                          @if (loja.preco != null) {
+                            <strong class="preco-oferta">{{ formatarMoeda(loja.preco) }}</strong>
+                            @if (loja.consultadoEm) { <small>{{ loja.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small> }
+                          } @else {
+                            <small>Preço indisponível</small>
+                          }
+                        </span>
+                        <svg lucideArrowUpRight size="15" aria-hidden="true"></svg>
                       </a>
                     }
                   </div>
@@ -1621,15 +1606,38 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly lojasParaConsultar = computed(() => {
     const edicao = this.edicaoDetalhe();
     const termo = `${edicao?.serie?.titulo || ''} ${edicao?.numero || ''}`.trim();
-    if (!termo) return [];
-    return [
+    const lojas = termo ? [
       { nome: 'Mercado Livre', url: this.urlBuscaMercadoLivre(), acao: 'Pesquisar', parceiro: false },
       { nome: 'Amazon', url: this.urlBuscaAmazon(), acao: 'Pesquisar', parceiro: false },
       { nome: 'Magazine Luiza', url: 'https://www.magazineluiza.com.br/?partner_id=3440&promoter_id=5722111&gad_source=1&gad_campaignid=24423127396&gbraid=0AAAABFGNlyTdgo5mqeWs-mGvuNmEBNntZ&gclid=Cj0KCQiArNTYBhCTARIsAFDons_LobHzVh-lZMVt1wH8bbWyUbR3jCZSuN6oyYfSYnHZUigz4fGrPVEaArcOEALw_wcB', acao: 'Abrir loja', parceiro: true },
       { nome: 'Mundos Infinitos', url: `https://mundosinfinitos.com.br/geek/solucoes/busca.aspx?t=${encodeURIComponent(termo)}`, acao: 'Pesquisar', parceiro: false },
       { nome: 'Comix Book Shop', url: 'https://www.comix.com.br/', acao: 'Abrir loja', parceiro: false },
       { nome: 'Sebo Cultural', url: 'https://lojasebocultural.com.br/', acao: 'Abrir loja', parceiro: false },
-    ];
+    ] : [];
+    const ofertas = this.ofertasDetalhe();
+    const usadas = new Set<number>();
+    const principais = lojas.map((loja) => {
+      const oferta = ofertas.find((item) => item.loja === loja.nome);
+      if (oferta) usadas.add(oferta.link.id);
+      return {
+        ...loja,
+        url: oferta?.link.url || loja.url,
+        acao: oferta ? 'Ver produto' : loja.acao,
+        preco: oferta?.precoExibido ?? null,
+        consultadoEm: oferta?.precoAoVivo?.consultadoEm || (oferta?.precoAtual ? oferta.link.dataCapturacaoPreco : null),
+        linkId: oferta?.link.id ?? null,
+      };
+    });
+    const outras = ofertas.filter((oferta) => !usadas.has(oferta.link.id)).map((oferta) => ({
+      nome: oferta.loja,
+      url: oferta.link.url,
+      acao: 'Ver produto',
+      parceiro: false,
+      preco: oferta.precoExibido,
+      consultadoEm: oferta.precoAoVivo?.consultadoEm || (oferta.precoAtual ? oferta.link.dataCapturacaoPreco : null),
+      linkId: oferta.link.id,
+    }));
+    return [...principais, ...outras];
   });
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
