@@ -630,6 +630,7 @@ img {
 .buscas-lojas-edicao a:hover,
 .compartilhar-consulta-catalogo a:hover,
 .compartilhar-consulta-catalogo button:hover { border-color: var(--marca); color: var(--marca-escura); }
+.buscas-lojas-edicao a small { color: var(--texto-suave); font-size: 0.72rem; }
 .buscas-lojas-edicao a:focus-visible,
 .compartilhar-consulta-catalogo a:focus-visible,
 .compartilhar-consulta-catalogo button:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }

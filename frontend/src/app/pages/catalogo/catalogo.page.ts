@@ -785,9 +785,12 @@ import {
                     }
                   </div>
                   <div class="buscas-lojas-edicao">
-                    <span>Pesquisar em outras lojas:</span>
-                    <a [href]="urlBuscaMercadoLivre()" target="_blank" rel="noopener noreferrer">Mercado Livre <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
-                    <a [href]="urlBuscaAmazon()" target="_blank" rel="noopener noreferrer">Amazon <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
+                    <span>Consulte também estas lojas (preços não verificados):</span>
+                    @for (loja of lojasParaConsultar(); track loja.nome) {
+                      <a [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome">
+                        {{ loja.nome }} <small>{{ loja.acao }}</small> <svg lucideArrowUpRight size="14" aria-hidden="true"></svg>
+                      </a>
+                    }
                   </div>
                   @if (podeEditarCatalogo()) {
                     <details class="cadastro-oferta-edicao">
@@ -1587,8 +1590,12 @@ export class CatalogoPage implements OnInit, OnDestroy {
       let host = '';
       try { host = new URL(link.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* URL inválida */ }
       const loja = link.tipo === 'AMAZON' ? 'Amazon'
-        : host.includes('mercadolivre.') ? 'Mercado Livre'
-        : host.includes('panini.') ? 'Panini'
+         : host.includes('mercadolivre.') ? 'Mercado Livre'
+         : host.includes('magazineluiza.') ? 'Magazine Luiza'
+         : host.includes('mundosinfinitos.') ? 'Mundos Infinitos'
+         : host.includes('comix.com.br') ? 'Comix Book Shop'
+         : host.includes('lojasebocultural.') ? 'Sebo Cultural'
+         : host.includes('panini.') ? 'Panini'
         : host.includes('pipocaenanquim.') ? 'Pipoca & Nanquim'
         : host || link.titulo || 'Loja';
       const data = link.dataCapturacaoPreco ? new Date(`${link.dataCapturacaoPreco}T00:00:00`) : null;
@@ -1599,6 +1606,19 @@ export class CatalogoPage implements OnInit, OnDestroy {
     .sort((a, b) => Number(b.precoAtual) - Number(a.precoAtual)
       || (a.precoAtual && b.precoAtual ? a.link.preco! - b.link.preco! : a.loja.localeCompare(b.loja))));
   readonly menorPrecoDetalhe = computed(() => this.ofertasDetalhe().find((oferta) => oferta.precoAtual) || null);
+  readonly lojasParaConsultar = computed(() => {
+    const edicao = this.edicaoDetalhe();
+    const termo = `${edicao?.serie?.titulo || ''} ${edicao?.numero || ''}`.trim();
+    if (!termo) return [];
+    return [
+      { nome: 'Mercado Livre', url: this.urlBuscaMercadoLivre(), acao: 'Pesquisar', parceiro: false },
+      { nome: 'Amazon', url: this.urlBuscaAmazon(), acao: 'Pesquisar', parceiro: false },
+      { nome: 'Magazine Luiza', url: 'https://www.magazineluiza.com.br/?partner_id=3440&promoter_id=5722111&gad_source=1&gad_campaignid=24423127396&gbraid=0AAAABFGNlyTdgo5mqeWs-mGvuNmEBNntZ&gclid=Cj0KCQiArNTYBhCTARIsAFDons_LobHzVh-lZMVt1wH8bbWyUbR3jCZSuN6oyYfSYnHZUigz4fGrPVEaArcOEALw_wcB', acao: 'Abrir loja', parceiro: true },
+      { nome: 'Mundos Infinitos', url: `https://mundosinfinitos.com.br/geek/solucoes/busca.aspx?t=${encodeURIComponent(termo)}`, acao: 'Pesquisar', parceiro: false },
+      { nome: 'Comix Book Shop', url: 'https://www.comix.com.br/', acao: 'Abrir loja', parceiro: false },
+      { nome: 'Sebo Cultural', url: 'https://lojasebocultural.com.br/', acao: 'Abrir loja', parceiro: false },
+    ];
+  });
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
   readonly detalheComicVineInterno = signal<EdicaoComicVine | null>(null);
