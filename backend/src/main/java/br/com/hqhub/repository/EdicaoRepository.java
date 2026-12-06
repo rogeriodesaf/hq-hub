@@ -382,7 +382,7 @@ public class EdicaoRepository implements PanacheRepository<Edicao> {
             }
             anterior = atual;
         }
-        return anterior[b.length];
+        return anterior[b.length()];
     }
 
     private record SerieSemelhante(Long id, int distancia) {}
