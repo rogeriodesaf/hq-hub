@@ -756,7 +756,11 @@ import {
                       <p>Compare os preços disponíveis e confirme a edição na loja antes de comprar.</p>
                     </div>
                     @if (menorPrecoDetalhe(); as menor) {
-                      <strong>Menor preço verificado: {{ formatarMoeda(menor.precoExibido!) }}</strong>
+                      <strong>Menor preço verificado na {{ menor.loja }}: {{ formatarMoeda(menor.precoExibido!) }}</strong>
+                    } @else if (edicaoDetalhe()?.precoCapa; as precoCapa) {
+                      <strong>Preço de capa da edição: {{ formatarMoeda(precoCapa) }}</strong>
+                    } @else {
+                      <strong>Preço de loja ainda não informado</strong>
                     }
                   </div>
                   @if (edicaoDetalhe()?.precoCapa) {
