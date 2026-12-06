@@ -475,6 +475,14 @@ export interface AnuncioPublico {
   dataCriacao: string;
 }
 
+export interface PrecoLoja {
+  linkId: number;
+  loja: string;
+  url: string;
+  preco: number;
+  consultadoEm: string;
+}
+
 export interface EstatisticasCatalogo {
   totalTitulos: number;
   totalEdicoes: number;

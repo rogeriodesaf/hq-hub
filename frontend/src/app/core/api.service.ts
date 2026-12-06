@@ -44,6 +44,7 @@ import {
   InteracoesColecaoUsuario,
   ItemColecao,
   LinkEdicao,
+  PrecoLoja,
   MensagemDireta,
   NotificacaoSocial,
   PaginaResposta,
@@ -1086,6 +1087,10 @@ export class ApiService {
 
   listarLinksPorEdicao(edicaoId: number) {
     return this.http.get<LinkEdicao[]>(`/api/links-edicoes/edicoes/${edicaoId}`);
+  }
+
+  consultarPrecosLojas(edicaoId: number) {
+    return this.http.get<PrecoLoja[]>(`/api/catalogo-publico/edicoes/${edicaoId}/precos`);
   }
 
   cadastrarLinkEdicao(dto: {

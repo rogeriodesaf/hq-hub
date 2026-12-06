@@ -20,6 +20,7 @@ import {
   EditoraResumo,
   EstatisticasCatalogo,
   LinkEdicao,
+  PrecoLoja,
   PaginaResposta,
   ItemColecao,
   PublicacaoHistoria,
@@ -755,7 +756,7 @@ import {
                       <p>Confira a edição e o valor na loja antes de finalizar a compra.</p>
                     </div>
                     @if (menorPrecoDetalhe(); as menor) {
-                      <strong>Menor preço registrado: {{ formatarMoeda(menor.link.preco!) }}</strong>
+                      <strong>Menor preço verificado: {{ formatarMoeda(menor.precoExibido!) }}</strong>
                     }
                   </div>
                   @if (edicaoDetalhe()?.precoCapa) {
@@ -769,13 +770,16 @@ import {
                       <div class="oferta-edicao" [class.melhor-oferta]="menorPrecoDetalhe()?.link?.id === oferta.link.id">
                         <div>
                           <strong>{{ oferta.loja }}</strong>
-                          @if (oferta.precoAtual) {
-                            <span class="preco-oferta">{{ formatarMoeda(oferta.link.preco!) }}</span>
+                          @if (oferta.precoAoVivo) {
+                            <span class="preco-oferta">{{ formatarMoeda(oferta.precoExibido!) }}</span>
+                            <small>Preço do site consultado em {{ oferta.precoAoVivo.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small>
+                          } @else if (oferta.precoAtual) {
+                            <span class="preco-oferta">{{ formatarMoeda(oferta.precoExibido!) }}</span>
                             <small>Preço registrado em {{ oferta.link.dataCapturacaoPreco | date:'dd/MM/yyyy' }}</small>
                           } @else if (oferta.link.preco) {
-                            <small>Preço anterior; consulte o valor atual na loja.</small>
+                            <small>Último preço registrado: {{ formatarMoeda(oferta.link.preco) }} em {{ oferta.link.dataCapturacaoPreco | date:'dd/MM/yyyy' }}. Consulte o valor atual na loja.</small>
                           } @else {
-                            <small>Preço disponível na loja.</small>
+                            <small>Não foi possível confirmar o preço neste site.</small>
                           }
                         </div>
                         <a class="botao secundario compacto" [href]="oferta.link.url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Ver oferta na ' + oferta.loja">Ver na loja <svg lucideArrowUpRight size="15" aria-hidden="true"></svg></a>
@@ -784,6 +788,9 @@ import {
                       <p class="texto-suave">Ainda não há ofertas vinculadas a esta edição.</p>
                     }
                   </div>
+                  @if (consultandoPrecos()) {
+                    <p class="aviso-precos-ofertas" role="status">Consultando preços nas páginas dos produtos...</p>
+                  }
                   <div class="buscas-lojas-edicao">
                     <span>Consulte também estas lojas (preços não verificados):</span>
                     @for (loja of lojasParaConsultar(); track loja.nome) {
@@ -794,17 +801,17 @@ import {
                   </div>
                   @if (podeEditarCatalogo()) {
                     <details class="cadastro-oferta-edicao">
-                      <summary>Registrar oferta verificada</summary>
+                      <summary>Vincular produto de uma loja</summary>
                       <div class="grade-formulario">
                         <label>Loja<input [(ngModel)]="novaOfertaLoja" maxlength="255" placeholder="Nome da loja" /></label>
                         <label>Link direto da edição<input [(ngModel)]="novaOfertaUrl" type="url" placeholder="https://..." /></label>
-                        <label>Preço (R$)<input [(ngModel)]="novaOfertaPreco" type="number" min="0.01" step="0.01" /></label>
+                        <label>Preço conferido (R$, opcional)<input [(ngModel)]="novaOfertaPreco" type="number" min="0.01" step="0.01" /></label>
                         <label>Data da consulta<input [(ngModel)]="novaOfertaData" type="date" /></label>
                       </div>
-                      <button class="botao primario compacto" type="button" (click)="salvarOfertaVerificada()" [disabled]="salvandoOferta()">{{ salvandoOferta() ? 'Salvando...' : 'Salvar oferta' }}</button>
+                      <button class="botao primario compacto" type="button" (click)="salvarOfertaVerificada()" [disabled]="salvandoOferta()">{{ salvandoOferta() ? 'Salvando...' : 'Salvar link do produto' }}</button>
                     </details>
                   }
-                  <p class="aviso-precos-ofertas">O menor preço considera apenas ofertas com valor registrado hoje. Frete e promoções podem alterar o total.</p>
+                  <p class="aviso-precos-ofertas">O menor preço considera somente valores conferidos no site ou registrados hoje. Links de busca não são ofertas; frete e promoções podem alterar o total.</p>
                   <div class="compartilhar-consulta-catalogo">
                     <span>Compartilhar consulta</span>
                     <a [href]="urlCompartilharWhatsApp(edicaoDetalhe()?.id)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -1578,6 +1585,8 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly erroMapaBrasilDetalhe = signal(false);
   readonly publicacaoHistoriasAberta = signal<number | null>(null);
   readonly linksDetalhe = signal<LinkEdicao[]>([]);
+  readonly precosConsultados = signal<PrecoLoja[]>([]);
+  readonly consultandoPrecos = signal(false);
   readonly dataHojeOfertas = signal(new Date().toDateString());
   readonly salvandoOferta = signal(false);
   novaOfertaLoja = '';
@@ -1587,9 +1596,10 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly ofertasDetalhe = computed(() => this.linksDetalhe()
     .filter((link) => (link.tipo === 'AMAZON' || link.tipo === 'COMPRA') && /^https:\/\//i.test(link.url))
     .map((link) => {
+      const precoAoVivo = this.precosConsultados().find((preco) => preco.linkId === link.id) || null;
       let host = '';
       try { host = new URL(link.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* URL inválida */ }
-      const loja = link.tipo === 'AMAZON' ? 'Amazon'
+      const loja = precoAoVivo?.loja || (link.tipo === 'AMAZON' ? 'Amazon'
          : host.includes('mercadolivre.') ? 'Mercado Livre'
          : host.includes('magazineluiza.') ? 'Magazine Luiza'
          : host.includes('mundosinfinitos.') ? 'Mundos Infinitos'
@@ -1597,14 +1607,16 @@ export class CatalogoPage implements OnInit, OnDestroy {
          : host.includes('lojasebocultural.') ? 'Sebo Cultural'
          : host.includes('panini.') ? 'Panini'
         : host.includes('pipocaenanquim.') ? 'Pipoca & Nanquim'
-        : host || link.titulo || 'Loja';
+        : host || link.titulo || 'Loja');
       const data = link.dataCapturacaoPreco ? new Date(`${link.dataCapturacaoPreco}T00:00:00`) : null;
-      const precoAtual = !!link.preco && link.preco > 0 && !!data && !Number.isNaN(data.getTime())
+      const precoRegistradoHoje = !!link.preco && link.preco > 0 && !!data && !Number.isNaN(data.getTime())
         && data.toDateString() === this.dataHojeOfertas();
-      return { link, loja, precoAtual };
+      const precoAtual = !!precoAoVivo || precoRegistradoHoje;
+      const precoExibido = precoAoVivo?.preco ?? (precoRegistradoHoje ? link.preco : null);
+      return { link, loja, precoAoVivo, precoAtual, precoExibido };
     })
     .sort((a, b) => Number(b.precoAtual) - Number(a.precoAtual)
-      || (a.precoAtual && b.precoAtual ? a.link.preco! - b.link.preco! : a.loja.localeCompare(b.loja))));
+      || (a.precoAtual && b.precoAtual ? a.precoExibido! - b.precoExibido! : a.loja.localeCompare(b.loja))));
   readonly menorPrecoDetalhe = computed(() => this.ofertasDetalhe().find((oferta) => oferta.precoAtual) || null);
   readonly lojasParaConsultar = computed(() => {
     const edicao = this.edicaoDetalhe();
@@ -2459,6 +2471,8 @@ export class CatalogoPage implements OnInit, OnDestroy {
     historiaId: number | null = null,
   ) {
     this.carregandoDetalhe.set(true);
+    this.precosConsultados.set([]);
+    this.consultandoPrecos.set(false);
     this.limparMapaBrasilDetalhe();
     this.historiaExpandida.set(null);
     this.carregandoRepublicacoes.set(null);
@@ -2496,6 +2510,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
         this.publicacoesRelacionadasDetalhe.set(publicacoesRelacionadas);
         if (!publicacoes.length) this.carregarMapaBrasilDestaque(edicao.id);
         this.linksDetalhe.set(links);
+        this.carregarPrecosLojas(edicao.id, links);
         this.capasDetalhe.set(capas);
         this.historiaEmFoco.set(historiaId);
         this.carregarCapasOriginaisComicVine(publicacoes);
@@ -2505,6 +2520,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
       },
       error: () => {
         this.carregandoDetalhe.set(false);
+        this.consultandoPrecos.set(false);
         this.mensagem.set('Não foi possível carregar os detalhes desta edição.');
       },
     });
@@ -2546,6 +2562,8 @@ export class CatalogoPage implements OnInit, OnDestroy {
     this.republicacoesPorHistoria.set({});
     this.urlsCapasPublicacoes.set({});
     this.linksDetalhe.set([]);
+    this.precosConsultados.set([]);
+    this.consultandoPrecos.set(false);
     this.capasDetalhe.set([]);
     this.limparFormularioCapa();
     this.limparFormularioVinculoOriginal();
@@ -2568,6 +2586,8 @@ export class CatalogoPage implements OnInit, OnDestroy {
     this.detalheComicVineInterno.set(null);
     this.capasComicVineOriginais.set({});
     this.linksDetalhe.set([]);
+    this.precosConsultados.set([]);
+    this.consultandoPrecos.set(false);
     this.urlsCapasPublicacoes.set({});
     this.capasDetalhe.set([]);
     this.limparFormularioCapa();
@@ -2586,6 +2606,21 @@ export class CatalogoPage implements OnInit, OnDestroy {
     return `https://lista.mercadolivre.com.br/${encodeURIComponent(`${titulo} ${numero}`.trim())}`;
   }
 
+  private carregarPrecosLojas(edicaoId: number, links: LinkEdicao[]) {
+    if (!links.some((link) => link.tipo === 'COMPRA' || link.tipo === 'AMAZON')) return;
+    this.consultandoPrecos.set(true);
+    this.api.consultarPrecosLojas(edicaoId).subscribe({
+      next: (precos) => {
+        if (this.edicaoDetalhe()?.id !== edicaoId) return;
+        this.precosConsultados.set(precos);
+        this.consultandoPrecos.set(false);
+      },
+      error: () => {
+        if (this.edicaoDetalhe()?.id === edicaoId) this.consultandoPrecos.set(false);
+      },
+    });
+  }
+
   urlBuscaAmazon() {
     const edicao = this.edicaoDetalhe();
     const termo = `${edicao?.serie?.titulo || ''} ${edicao?.numero || ''}`.trim();
@@ -2596,10 +2631,10 @@ export class CatalogoPage implements OnInit, OnDestroy {
     const edicao = this.edicaoDetalhe();
     const loja = this.novaOfertaLoja.trim();
     const url = this.novaOfertaUrl.trim();
-    const preco = Number(this.novaOfertaPreco);
+    const preco = this.novaOfertaPreco == null ? null : Number(this.novaOfertaPreco);
     if (!edicao || !this.podeEditarCatalogo() || this.salvandoOferta()) return;
-    if (!loja || !/^https:\/\//i.test(url) || !Number.isFinite(preco) || preco <= 0 || !this.novaOfertaData) {
-      this.mensagem.set('Informe loja, link HTTPS, preço positivo e data da consulta.');
+    if (!loja || !/^https:\/\//i.test(url) || (preco != null && (!Number.isFinite(preco) || preco <= 0 || !this.novaOfertaData))) {
+      this.mensagem.set('Informe loja e link HTTPS; se informar preço, inclua valor positivo e data.');
       return;
     }
     this.salvandoOferta.set(true);
@@ -2608,17 +2643,18 @@ export class CatalogoPage implements OnInit, OnDestroy {
       tipo: 'COMPRA',
       titulo: loja,
       url,
-      observacoes: 'Oferta verificada por colaborador.',
+      observacoes: preco == null ? 'Link do produto vinculado por colaborador.' : 'Oferta verificada por colaborador.',
       preco,
-      dataCapturacaoPreco: this.novaOfertaData,
+      dataCapturacaoPreco: preco == null ? null : this.novaOfertaData,
     }).subscribe({
       next: (link) => {
         this.linksDetalhe.update((links) => [...links, link]);
+        this.carregarPrecosLojas(edicao.id, this.linksDetalhe());
         this.novaOfertaLoja = '';
         this.novaOfertaUrl = '';
         this.novaOfertaPreco = null;
         this.salvandoOferta.set(false);
-        this.mensagem.set('Oferta registrada. Confira o preço novamente antes de comprar.');
+        this.mensagem.set('Link do produto salvo. O preço será exibido se a loja permitir a consulta e a edição for confirmada.');
       },
       error: () => {
         this.salvandoOferta.set(false);
