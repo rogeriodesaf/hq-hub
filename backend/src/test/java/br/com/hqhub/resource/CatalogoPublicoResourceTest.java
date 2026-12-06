@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import br.com.hqhub.dto.EstatisticasCatalogoDTO;
 import br.com.hqhub.repository.EdicaoRepository;
 import br.com.hqhub.repository.SerieRepository;
+import br.com.hqhub.service.PesquisaCatalogoService;
 import jakarta.ws.rs.core.Response;
 
 class CatalogoPublicoResourceTest {
@@ -23,7 +24,8 @@ class CatalogoPublicoResourceTest {
         when(series.count()).thenReturn(3_946L);
         when(edicoes.count()).thenReturn(34_089L);
 
-        CatalogoPublicoResource recurso = new CatalogoPublicoResource(series, edicoes);
+        CatalogoPublicoResource recurso = new CatalogoPublicoResource(series, edicoes,
+                mock(PesquisaCatalogoService.class));
 
         try (Response resposta = recurso.obterEstatisticas()) {
             assertEquals(200, resposta.getStatus());
@@ -39,7 +41,8 @@ class CatalogoPublicoResourceTest {
         when(series.listarIdsParaSitemap()).thenReturn(List.of(7L, 8L));
         when(edicoes.listarIdsParaSitemap()).thenReturn(List.of(42L, 43L));
 
-        CatalogoPublicoResource recurso = new CatalogoPublicoResource(series, edicoes);
+        CatalogoPublicoResource recurso = new CatalogoPublicoResource(series, edicoes,
+                mock(PesquisaCatalogoService.class));
 
         try (Response resposta = recurso.obterSitemap()) {
             String xml = resposta.getEntity().toString();
