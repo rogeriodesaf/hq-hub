@@ -602,6 +602,7 @@ img {
 .oferta-edicao.melhor-oferta { border-color: var(--marca); background: var(--superficie-2); }
 .oferta-loja-identidade,
 .oferta-loja-valor { display: grid; gap: 2px; min-width: 0; }
+.oferta-edicao .menor-oferta-rotulo { color: var(--marca-escura); font-weight: 800; }
 .oferta-loja-valor { text-align: right; }
 .oferta-edicao strong { overflow-wrap: anywhere; }
 .oferta-edicao small { color: var(--texto-suave); }

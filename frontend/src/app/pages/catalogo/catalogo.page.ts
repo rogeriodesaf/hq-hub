@@ -771,7 +771,11 @@ import {
                   <div class="lista-ofertas-edicao" aria-label="Lojas e preços desta edição">
                     @for (loja of lojasParaConsultar(); track loja.linkId ?? loja.nome) {
                       <a class="oferta-edicao" [class.melhor-oferta]="loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId" [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome + (loja.preco != null ? ', ' + formatarMoeda(loja.preco) : ', preço indisponível')">
-                        <span class="oferta-loja-identidade"><strong>{{ loja.nome }}</strong><small>{{ loja.acao }}</small></span>
+                        <span class="oferta-loja-identidade">
+                          <strong>{{ loja.nome }}</strong>
+                          <small>{{ loja.acao }}</small>
+                          @if (loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId) { <small class="menor-oferta-rotulo">Menor preço desta edição</small> }
+                        </span>
                         <span class="oferta-loja-valor">
                           @if (loja.preco != null) {
                             <strong class="preco-oferta">{{ formatarMoeda(loja.preco) }}</strong>
@@ -1572,7 +1576,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly linksDetalhe = signal<LinkEdicao[]>([]);
   readonly precosConsultados = signal<PrecoLoja[]>([]);
   readonly consultandoPrecos = signal(false);
-  readonly dataHojeOfertas = signal(new Date().toDateString());
   readonly salvandoOferta = signal(false);
   novaOfertaLoja = '';
   novaOfertaUrl = '';
@@ -1593,16 +1596,18 @@ export class CatalogoPage implements OnInit, OnDestroy {
          : host.includes('panini.') ? 'Panini'
         : host.includes('pipocaenanquim.') ? 'Pipoca & Nanquim'
         : host || link.titulo || 'Loja');
-      const data = link.dataCapturacaoPreco ? new Date(`${link.dataCapturacaoPreco}T00:00:00`) : null;
-      const precoRegistradoHoje = !!link.preco && link.preco > 0 && !!data && !Number.isNaN(data.getTime())
-        && data.toDateString() === this.dataHojeOfertas();
-      const precoAtual = !!precoAoVivo || precoRegistradoHoje;
-      const precoExibido = precoAoVivo?.preco ?? (precoRegistradoHoje ? link.preco : null);
+      const precoRegistrado = !!link.preco && link.preco > 0 ? link.preco : null;
+      const precoAtual = !!precoAoVivo || precoRegistrado != null;
+      const precoExibido = precoAoVivo?.preco ?? precoRegistrado;
       return { link, loja, precoAoVivo, precoAtual, precoExibido };
     })
     .sort((a, b) => Number(b.precoAtual) - Number(a.precoAtual)
       || (a.precoAtual && b.precoAtual ? a.precoExibido! - b.precoExibido! : a.loja.localeCompare(b.loja))));
-  readonly menorPrecoDetalhe = computed(() => this.ofertasDetalhe().find((oferta) => oferta.precoAtual) || null);
+  readonly menorPrecoDetalhe = computed(() => {
+    const ofertas = this.ofertasDetalhe().filter((oferta) => oferta.precoExibido != null && oferta.precoExibido! > 0);
+    return ofertas.length ? ofertas.reduce((menor, oferta) =>
+      oferta.precoExibido! < menor.precoExibido! ? oferta : menor) : null;
+  });
   readonly lojasParaConsultar = computed(() => {
     const edicao = this.edicaoDetalhe();
     const termo = `${edicao?.serie?.titulo || ''} ${edicao?.numero || ''}`.trim();
@@ -1753,7 +1758,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
     this.carregarEstatisticasCatalogo();
     this.temporizadorEstatisticas = setInterval(() => {
       this.carregarEstatisticasCatalogo();
-      this.dataHojeOfertas.set(new Date().toDateString());
     }, 60_000);
 
     const edicaoIdRota = Number(this.rota.snapshot.paramMap.get('id'));
