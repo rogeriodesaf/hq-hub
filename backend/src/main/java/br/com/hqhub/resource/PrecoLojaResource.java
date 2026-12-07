@@ -1,9 +1,12 @@
 package br.com.hqhub.resource;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import br.com.hqhub.dto.PrecoLojaDTO;
 import br.com.hqhub.entity.Edicao;
+import br.com.hqhub.entity.LinkEdicao;
 import br.com.hqhub.entity.TipoLinkEdicao;
 import br.com.hqhub.repository.EdicaoRepository;
 import br.com.hqhub.repository.LinkEdicaoRepository;
@@ -36,6 +39,7 @@ public class PrecoLojaResource {
                 .orElseThrow(() -> new WebApplicationException(Response.Status.NOT_FOUND));
         List<PrecoLojaDTO> encontrados = links.list("edicao.id", id).stream()
                 .filter(link -> link.getTipo() == TipoLinkEdicao.COMPRA || link.getTipo() == TipoLinkEdicao.AMAZON)
+                .sorted(Comparator.comparingInt(this::prioridadeConsulta))
                 .limit(8)
                 .map(link -> precos.consultar(edicao, link))
                 .flatMap(java.util.Optional::stream)
@@ -43,5 +47,11 @@ public class PrecoLojaResource {
         CacheControl cache = new CacheControl();
         cache.setMaxAge(600);
         return Response.ok(encontrados, MediaType.APPLICATION_JSON).cacheControl(cache).build();
+    }
+
+    private int prioridadeConsulta(LinkEdicao link) {
+        if (link.getTipo() == TipoLinkEdicao.AMAZON) return 0;
+        String url = link.getUrl() == null ? "" : link.getUrl().toLowerCase(Locale.ROOT);
+        return url.contains("panini.com.br") ? 1 : 2;
     }
 }

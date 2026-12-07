@@ -753,24 +753,22 @@ import {
                   <div class="cabecalho-comparador-ofertas">
                     <div>
                       <h3>Onde comprar esta edição</h3>
-                      <p>Compare os preços disponíveis e confirme a edição na loja antes de comprar.</p>
+                      <p>Preços identificados nas ofertas disponíveis; confira as condições na loja.</p>
+                      @if (edicaoDetalhe()?.precoCapa; as precoCapa) {
+                        <p class="preco-capa-referencia">
+                          <span class="preco-capa-valor">{{ formatarMoeda(precoCapa) }}</span>
+                          <span class="preco-capa-rotulo">preço de capa de referência</span>
+                        </p>
+                      }
                     </div>
                     @if (menorPrecoDetalhe(); as menor) {
                       <strong>Menor preço verificado na {{ menor.loja }}: {{ formatarMoeda(menor.precoExibido!) }}</strong>
-                    } @else if (edicaoDetalhe()?.precoCapa; as precoCapa) {
-                      <strong>Preço de capa da edição: {{ formatarMoeda(precoCapa) }}</strong>
                     } @else {
-                      <strong>Preço de loja ainda não informado</strong>
+                      <strong>Nenhuma oferta de loja identificada</strong>
                     }
                   </div>
-                  @if (edicaoDetalhe()?.precoCapa) {
-                    <p class="preco-capa-referencia">
-                      <span class="preco-capa-valor">{{ formatarMoeda(edicaoDetalhe()?.precoCapa || 0) }}</span>
-                      <span class="preco-capa-rotulo">preço de capa</span>
-                    </p>
-                  }
                   @if (consultandoPrecos()) {
-                    <p class="aviso-precos-ofertas" role="status">Consultando preços nas páginas dos produtos...</p>
+                    <p class="aviso-precos-ofertas" role="status">Consultando ofertas e preços nas lojas...</p>
                   }
                   <div class="lista-ofertas-edicao" aria-label="Lojas e preços desta edição">
                     @for (loja of lojasParaConsultar(); track loja.linkId ?? loja.nome) {
@@ -778,10 +776,17 @@ import {
                         <span class="oferta-loja-identidade">
                           <strong>{{ loja.nome }} — {{ loja.preco != null ? formatarMoeda(loja.preco) : 'Sem preço identificado' }}</strong>
                           <small>{{ loja.acao }}</small>
+                          @if (loja.vendedor) { <small>Vendido por {{ loja.vendedor }}</small> }
+                          @if (loja.disponibilidade) { <small>{{ rotuloDisponibilidadeOferta(loja.disponibilidade) }}</small> }
+                          @if (loja.tipoOferta) { <small>{{ rotuloTipoOferta(loja.tipoOferta) }}</small> }
+                          @if (loja.acessoRestrito) { <small>{{ rotuloAcessoOferta(loja.acessoRestrito) }}</small> }
+                          @if (loja.percentualEconomia != null) {
+                            <small>{{ loja.percentualEconomia }}% abaixo do preço de capa catalogado</small>
+                          }
                           @if (loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId) { <small class="menor-oferta-rotulo">Menor preço desta edição</small> }
                         </span>
                         <span class="oferta-loja-valor">
-                          @if (loja.consultadoEm) { <small>{{ loja.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small> }
+                          @if (loja.consultadoEm) { <small>Consultado em {{ loja.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small> }
                         </span>
                         <svg lucideArrowUpRight size="15" aria-hidden="true"></svg>
                       </a>
@@ -799,7 +804,7 @@ import {
                       <button class="botao primario compacto" type="button" (click)="salvarOfertaVerificada()" [disabled]="salvandoOferta()">{{ salvandoOferta() ? 'Salvando...' : 'Salvar link do produto' }}</button>
                     </details>
                   }
-                  <p class="aviso-precos-ofertas">O menor preço considera somente valores conferidos no site ou registrados hoje. Links de busca não são ofertas; frete e promoções podem alterar o total.</p>
+                  <p class="aviso-precos-ofertas">O preço de capa é apenas uma referência editorial; preço final, frete e condições podem variar. Links de busca não representam uma oferta identificada.</p>
                   <div class="compartilhar-consulta-catalogo">
                     <span>Compartilhar consulta</span>
                     <a [href]="urlCompartilharWhatsApp(edicaoDetalhe()?.id)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -1635,6 +1640,11 @@ export class CatalogoPage implements OnInit, OnDestroy {
         preco: oferta?.precoExibido ?? null,
         consultadoEm: oferta?.precoAoVivo?.consultadoEm || (oferta?.precoAtual ? oferta.link.dataCapturacaoPreco : null),
         linkId: oferta?.link.id ?? null,
+        percentualEconomia: oferta?.precoAoVivo?.percentualEconomia ?? null,
+        disponibilidade: oferta?.precoAoVivo?.disponibilidade ?? null,
+        vendedor: oferta?.precoAoVivo?.vendedor ?? null,
+        tipoOferta: oferta?.precoAoVivo?.tipoOferta ?? null,
+        acessoRestrito: oferta?.precoAoVivo?.acessoRestrito ?? null,
       };
     });
     const outrasPorLoja = new Map<string, (typeof ofertas)[number][]>();
@@ -1654,9 +1664,16 @@ export class CatalogoPage implements OnInit, OnDestroy {
         preco: oferta.precoExibido,
         consultadoEm: oferta.precoAoVivo?.consultadoEm || (oferta.precoAtual ? oferta.link.dataCapturacaoPreco : null),
         linkId: oferta.link.id,
+        percentualEconomia: oferta.precoAoVivo?.percentualEconomia ?? null,
+        disponibilidade: oferta.precoAoVivo?.disponibilidade ?? null,
+        vendedor: oferta.precoAoVivo?.vendedor ?? null,
+        tipoOferta: oferta.precoAoVivo?.tipoOferta ?? null,
+        acessoRestrito: oferta.precoAoVivo?.acessoRestrito ?? null,
       };
     });
-    return [...principais, ...outras];
+    return [...principais, ...outras].sort((a, b) =>
+      (a.preco ?? Number.POSITIVE_INFINITY) - (b.preco ?? Number.POSITIVE_INFINITY)
+      || a.nome.localeCompare(b.nome));
   });
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
@@ -3637,6 +3654,33 @@ export class CatalogoPage implements OnInit, OnDestroy {
 
   formatarMoeda(valor: number) {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+  }
+
+  rotuloDisponibilidadeOferta(disponibilidade: string) {
+    const rotulos: Record<string, string> = {
+      IN_STOCK: 'Em estoque',
+      IN_STOCK_SCARCE: 'Poucas unidades',
+      LEADTIME: 'Disponível com prazo de envio',
+      PREORDER: 'Pré-venda',
+    };
+    return rotulos[disponibilidade] || disponibilidade;
+  }
+
+  rotuloTipoOferta(tipo: string) {
+    const rotulos: Record<string, string> = {
+      LIGHTNING_DEAL: 'Oferta relâmpago',
+      SUBSCRIBE_AND_SAVE: 'Assine e economize',
+    };
+    return rotulos[tipo] || tipo;
+  }
+
+  rotuloAcessoOferta(acesso: string) {
+    const rotulos: Record<string, string> = {
+      ALL: 'Disponível para todos',
+      PRIME_EARLY_ACCESS: 'Acesso antecipado Prime',
+      PRIME_EXCLUSIVE: 'Oferta exclusiva Prime',
+    };
+    return rotulos[acesso] || acesso;
   }
 
   usarCapaReserva(evento: Event) {

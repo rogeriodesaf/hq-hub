@@ -638,6 +638,9 @@ img {
 
 @media (max-width: 600px) {
   .compartilhar-consulta-catalogo > span { flex-basis: 100%; }
+  .oferta-edicao { grid-template-columns: minmax(0, 1fr) 15px; }
+  .oferta-loja-valor { grid-column: 1; text-align: left; }
+  .oferta-edicao > svg { grid-column: 2; grid-row: 1; }
 }
 
 .acoes-cabecalho-estante {

@@ -39,6 +39,47 @@ o recebimento, use-o para trocar a senha e verifique que o segundo uso é recusa
 Uma resposta 200 ao pedido não comprova entrega do e-mail, pois ela é intencionalmente
 idêntica para contas existentes e inexistentes.
 
+## Preços de lojas
+
+O backend consulta links diretos de produto cadastrados no catálogo. Para Amazon,
+usa a Creators API oficial quando as credenciais estão configuradas; se a API não
+retornar uma oferta, lê o preço em reais exibido no HTML público da página do
+produto, desde que o título identifique a edição. Para Panini e as outras lojas
+compatíveis, usa o preço em reais visível no HTML ou os dados estruturados da página.
+O sistema não contorna CAPTCHA, bloqueios, login ou outros controles da loja; sem
+preço público confirmado, mantém o link e exibe que não foi identificado um preço.
+
+Credenciais da Creators API são opcionais para a consulta pública de páginas. Para
+habilitar também a API oficial da Amazon, configure no ambiente do backend:
+
+- `HQHUB_AMAZON_CREATORS_CREDENTIAL_ID`
+- `HQHUB_AMAZON_CREATORS_CREDENTIAL_SECRET`
+- `HQHUB_AMAZON_CREATORS_CREDENTIAL_VERSION` (`3.1`, `3.2` ou `3.3`, conforme a credencial)
+- `HQHUB_AMAZON_CREATORS_PARTNER_TAG` (tracking/store ID válido no marketplace brasileiro)
+
+O tracking tag global configurado é preferido; se estiver ausente, o backend usa
+o `tag` do próprio link de produto. Credenciais são emitidas na Associates Central após a aprovação
+para Creators API. Ofertas da API e páginas públicas ficam em cache local por até
+30 minutos; consultas sem oferta ficam em cache por até 5 minutos na API e 10
+minutos nas páginas. Tokens OAuth são reutilizados até perto da expiração. O
+backend aplica um intervalo mínimo de um segundo entre chamadas da API; aumente
+`HQHUB_AMAZON_CREATORS_REQUEST_INTERVAL_MS` se o limite da conta exigir.
+
+O preço apresentado é o menor preço de uma oferta nova e comprável retornada pela
+API ou nos dados estruturados da página pública, em BRL. Se a página expuser mais
+de uma oferta válida do mesmo produto, é exibido o menor preço. O percentual de
+economia, se houver preço de capa cadastrado, é uma comparação com esse valor editorial
+e não um preço da Amazon. A Creators API
+documenta preço de compra, economia e condições de oferta (por exemplo, ofertas
+exclusivas Prime), mas não documenta preços diferentes por pagamento à vista ou
+parcelamento; esses valores não são inferidos. A data exibida é a hora em que a
+cotação foi obtida da API, inclusive quando a resposta vem do cache.
+
+Documentação oficial:
+[Creators API](https://associados.amazon.com.br/creatorsapi/docs/),
+[GetItems](https://associados.amazon.com.br/creatorsapi/docs/en-us/api-reference/operations/get-items),
+[OffersV2](https://associados.amazon.com.br/creatorsapi/docs/en-us/api-reference/resources/offersV2).
+
 ## Banco de dados local
 
 Crie o banco `hqhub` no PostgreSQL local:

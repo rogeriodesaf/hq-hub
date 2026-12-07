@@ -481,6 +481,11 @@ export interface PrecoLoja {
   url: string;
   preco: number;
   consultadoEm: string;
+  percentualEconomia?: number | null;
+  disponibilidade?: string | null;
+  vendedor?: string | null;
+  tipoOferta?: string | null;
+  acessoRestrito?: string | null;
 }
 
 export interface EstatisticasCatalogo {
