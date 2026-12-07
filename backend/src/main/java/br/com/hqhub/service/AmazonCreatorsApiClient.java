@@ -39,6 +39,7 @@ import jakarta.inject.Inject;
 public class AmazonCreatorsApiClient {
 
     private static final Logger LOG = Logger.getLogger(AmazonCreatorsApiClient.class);
+    private static final String CONFIG_NOT_SET = "__NAO_CONFIGURADO__";
     private static final URI CREATORS_API = URI.create("https://creatorsapi.amazon/catalog/v1/getItems");
     private static final Map<String, URI> TOKEN_ENDPOINTS = Map.of(
             "3.1", URI.create("https://api.amazon.com/auth/o2/token"),
@@ -80,17 +81,18 @@ public class AmazonCreatorsApiClient {
     @Inject
     public AmazonCreatorsApiClient(
             ObjectMapper json,
-            @ConfigProperty(name = "hqhub.amazon.creators.credential-id", defaultValue = "") String credentialId,
-            @ConfigProperty(name = "hqhub.amazon.creators.credential-secret", defaultValue = "") String credentialSecret,
-            @ConfigProperty(name = "hqhub.amazon.creators.credential-version", defaultValue = "") String credentialVersion,
-            @ConfigProperty(name = "hqhub.amazon.creators.partner-tag", defaultValue = "") String configuredPartnerTag,
+            @ConfigProperty(name = "hqhub.amazon.creators.credential-id", defaultValue = CONFIG_NOT_SET) String credentialId,
+            @ConfigProperty(name = "hqhub.amazon.creators.credential-secret", defaultValue = CONFIG_NOT_SET) String credentialSecret,
+            @ConfigProperty(name = "hqhub.amazon.creators.credential-version", defaultValue = CONFIG_NOT_SET) String credentialVersion,
+            @ConfigProperty(name = "hqhub.amazon.creators.partner-tag", defaultValue = CONFIG_NOT_SET) String configuredPartnerTag,
             @ConfigProperty(name = "hqhub.amazon.creators.request-interval-ms", defaultValue = "1000") long requestIntervalMs) {
         this(json, HttpClient.newBuilder()
                         .connectTimeout(Duration.ofSeconds(5))
                         .followRedirects(HttpClient.Redirect.NEVER)
                         .build(),
-                credentialId, credentialSecret, credentialVersion, configuredPartnerTag,
-                TOKEN_ENDPOINTS.get(credentialVersion == null ? "" : credentialVersion.trim()),
+                normalizarConfiguracao(credentialId), normalizarConfiguracao(credentialSecret),
+                normalizarConfiguracao(credentialVersion), normalizarConfiguracao(configuredPartnerTag),
+                TOKEN_ENDPOINTS.get(normalizarConfiguracao(credentialVersion)),
                 CREATORS_API, Clock.systemUTC(),
                 Duration.ofMillis(Math.max(1000, requestIntervalMs)));
     }
@@ -109,6 +111,11 @@ public class AmazonCreatorsApiClient {
         this.clock = clock;
         this.requestInterval = requestInterval.compareTo(MIN_REQUEST_INTERVAL) < 0
                 ? MIN_REQUEST_INTERVAL : requestInterval;
+    }
+
+    private static String normalizarConfiguracao(String value) {
+        if (value == null || value.isBlank() || CONFIG_NOT_SET.equals(value.trim())) return "";
+        return value.trim();
     }
 
     public synchronized Optional<PrecoLojaDTO> consultar(Edicao edicao, LinkEdicao link) {

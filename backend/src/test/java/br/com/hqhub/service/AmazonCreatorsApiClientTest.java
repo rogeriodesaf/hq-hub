@@ -118,6 +118,26 @@ class AmazonCreatorsApiClientTest {
     }
 
     @Test
+    void credenciaisAusentesDesativamApiSemFalhar() {
+        AmazonCreatorsApiClient client = new AmazonCreatorsApiClient(
+                json,
+                HttpClient.newHttpClient(),
+                "__NAO_CONFIGURADO__",
+                "__NAO_CONFIGURADO__",
+                "__NAO_CONFIGURADO__",
+                "__NAO_CONFIGURADO__",
+                null,
+                baseUri.resolve("/catalog/v1/getItems"),
+                Clock.fixed(Instant.parse("2026-12-06T12:00:00Z"), ZoneOffset.UTC),
+                Duration.ofSeconds(1));
+
+        assertTrue(client.consultar(edicao(6L, EAN),
+                link(60L, "https://www.amazon.com.br/dp/" + ASIN)).isEmpty());
+        assertEquals(0, tokenRequests.get());
+        assertEquals(0, itemRequests.get());
+    }
+
+    @Test
     void extraiAsinSomenteDeLinkDeProdutoDoMarketplaceBrasileiro() {
         assertEquals(ASIN, AmazonCreatorsApiClient.extrairAsin(
                 "https://www.amazon.com.br/gp/product/" + ASIN).orElseThrow());
