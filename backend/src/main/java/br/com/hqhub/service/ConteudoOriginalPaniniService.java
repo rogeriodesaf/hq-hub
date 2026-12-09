@@ -522,12 +522,19 @@ public class ConteudoOriginalPaniniService {
                         referencia.serie(), referencia.anoSerie(), referencia.numero()));
                 List<EdicaoComicVineRespostaDTO> encontradas = edicoesPorNumero.getOrDefault(numero, List.of());
                 if (encontradas.size() != 1) {
-                    String erro = encontradas.isEmpty()
-                            ? "A série foi encontrada na Comic Vine, mas a edição #" + referencia.numero()
-                                    + " não foi localizada."
-                            : "A Comic Vine encontrou mais de uma edição #" + referencia.numero()
-                                    + " nesta série.";
-                    resultados.put(referencia.indice(), new ResolucaoReferenciaLote(null, erro));
+                    try {
+                        CadastroEdicaoOriginalPaniniDTO cadastro = new CadastroEdicaoOriginalPaniniDTO(
+                                "https://panini.com.br/", referencia.serie(),
+                                referencia.anoSerie(), referencia.numero());
+                        resultados.put(referencia.indice(), new ResolucaoReferenciaLote(
+                                resolverEdicaoComicVine(cadastro), null));
+                    } catch (RuntimeException excecao) {
+                        String erro = encontradas.isEmpty()
+                                ? mensagemErro(excecao)
+                                : "A Comic Vine encontrou mais de uma edição #" + referencia.numero()
+                                        + " nesta série.";
+                        resultados.put(referencia.indice(), new ResolucaoReferenciaLote(null, erro));
+                    }
                     continue;
                 }
                 try {
@@ -977,7 +984,7 @@ public class ConteudoOriginalPaniniService {
     }
 
     private String normalizarNumero(String valor) {
-        if (valor != null && valor.trim().matches("^(?:½|1\\s*/\\s*2)$")) {
+        if (valor != null && valor.trim().matches("^(?:½|1\\s*/\\s*2|0[.,]5)$")) {
             return "1/2";
         }
         return normalizar(valor);

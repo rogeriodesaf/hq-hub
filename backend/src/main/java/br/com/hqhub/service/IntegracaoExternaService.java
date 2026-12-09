@@ -881,10 +881,18 @@ public class IntegracaoExternaService {
         String serieLimpa = tituloSerieParaBuscaComicVine(serie);
         String numeroLimpo = numero.trim();
 
-        adicionarTermoResolucao(termos, serieLimpa, numeroLimpo);
-        adicionarTermoResolucao(termos, inverterArtigoFinal(serieLimpa), numeroLimpo);
-        adicionarTermoResolucao(termos, removerArtigos(serieLimpa), numeroLimpo);
-        adicionarTermoResolucao(termos, serie, numeroLimpo);
+        Set<String> numerosBusca = new LinkedHashSet<>();
+        numerosBusca.add(numeroLimpo);
+        if (normalizarNumeroEdicao(numeroLimpo).equals("1/2")) {
+            numerosBusca.add("½");
+            numerosBusca.add("0.5");
+        }
+        for (String numeroBusca : numerosBusca) {
+            adicionarTermoResolucao(termos, serieLimpa, numeroBusca);
+            adicionarTermoResolucao(termos, inverterArtigoFinal(serieLimpa), numeroBusca);
+            adicionarTermoResolucao(termos, removerArtigos(serieLimpa), numeroBusca);
+            adicionarTermoResolucao(termos, serie, numeroBusca);
+        }
 
         return termos;
     }
@@ -1013,7 +1021,7 @@ public class IntegracaoExternaService {
             return "";
         }
         String normalizado = numero.toLowerCase(Locale.ROOT).replaceFirst("^#", "").trim();
-        return normalizado.matches("^(?:½|1\\s*/\\s*2)$") ? "1/2" : normalizado;
+        return normalizado.matches("^(?:½|1\\s*/\\s*2|0[.,]5)$") ? "1/2" : normalizado;
     }
 
     private String normalizarBuscaComicVine(String texto) {

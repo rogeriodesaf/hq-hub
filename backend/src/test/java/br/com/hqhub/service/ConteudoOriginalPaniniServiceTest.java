@@ -165,6 +165,40 @@ class ConteudoOriginalPaniniServiceTest {
     }
 
     @Test
+    void resolveDiretamenteEdicaoAusenteNaListaDoVolume() {
+        VolumeComicVineRespostaDTO volume = new VolumeComicVineRespostaDTO(
+                "170003", "Midnight Spider-Man", "Marvel", 2025, 3,
+                null, "https://comicvine.test/volume/170003", null);
+        EdicaoComicVineRespostaDTO edicaoTres = new EdicaoComicVineRespostaDTO(
+                "45699", "3", null, "Midnight Spider-Man", "Marvel", "170003",
+                "2025-03-01", null, null, null, null, null,
+                "https://comicvine.test/midnight-spider-man-3",
+                "https://comicvine.test/midnight-spider-man-3.jpg",
+                List.of(), List.of(), List.of());
+        when(integracoes.buscarVolumesComicVine("Midnight Spider-Man", 0, 100))
+                .thenReturn(new PaginaRespostaDTO<>(List.of(volume), 0, 100, 1, 1));
+        when(integracoes.buscarEdicoesVolumeComicVine("170003", 0, 100))
+                .thenReturn(new PaginaRespostaDTO<>(List.of(
+                        new EdicaoComicVineRespostaDTO(
+                                "45698", "2", null, "Midnight Spider-Man", "Marvel", "170003",
+                                "2025-02-01", null, null, null, null, null,
+                                "https://comicvine.test/midnight-spider-man-2",
+                                "https://comicvine.test/midnight-spider-man-2.jpg",
+                                List.of(), List.of(), List.of())),
+                        0, 100, 1, 1));
+        when(integracoes.resolverEdicaoComicVineOriginal("Midnight Spider-Man", "3", null, null))
+                .thenReturn(Optional.of(edicaoTres));
+        when(integracoes.buscarDetalheVolumeComicVine("170003")).thenReturn(volume);
+
+        var resultado = service.resolverEdicaoComicVine(
+                new br.com.hqhub.dto.CadastroEdicaoOriginalPaniniDTO(
+                        "https://panini.com.br/produto", "Midnight Spider-Man", null, "3"));
+
+        assertEquals("45699", resultado.edicao().idExterno());
+        assertEquals("170003", resultado.volume().idExterno());
+    }
+
+    @Test
     void converteNumeroZeroDeUltimateSpiderManParaEdicaoMeioDaComicVine() {
         VolumeComicVineRespostaDTO volume = new VolumeComicVineRespostaDTO(
                 "7257", "Ultimate Spider-Man", "Marvel", 2000, 134, null, null, null);
@@ -185,6 +219,31 @@ class ConteudoOriginalPaniniServiceTest {
 
         assertEquals("300000", resultado.edicao().idExterno());
         assertEquals("½", resultado.edicao().numero());
+    }
+
+    @Test
+    void reconheceNumeroMeioRepresentadoComoDecimalPelaComicVine() {
+        VolumeComicVineRespostaDTO volume = new VolumeComicVineRespostaDTO(
+                "170010", "The Avengers", "Marvel", 1999, 1, null, null, null);
+        EdicaoComicVineRespostaDTO meiaEdicao = new EdicaoComicVineRespostaDTO(
+                "45610", "0.5", null, "The Avengers", "Marvel", "170010",
+                "1999-01-01", null, null, null, null, null,
+                "https://comicvine.test/the-avengers-1-2",
+                "https://comicvine.test/the-avengers-1-2.jpg",
+                List.of(), List.of(), List.of());
+        when(integracoes.buscarVolumesComicVine("The Avengers", 0, 100))
+                .thenReturn(new PaginaRespostaDTO<>(List.of(volume), 0, 100, 1, 1));
+        when(integracoes.buscarEdicoesVolumeComicVine("170010", 0, 100))
+                .thenReturn(new PaginaRespostaDTO<>(List.of(meiaEdicao), 0, 100, 1, 1));
+        when(integracoes.buscarDetalheEdicaoComicVine("45610")).thenReturn(meiaEdicao);
+
+        var resultado = service.resolverEdicaoComicVine(
+                new br.com.hqhub.dto.CadastroEdicaoOriginalPaniniDTO(
+                        "https://panini.com.br/produto", "The Avengers", 1999, "1/2"));
+
+        assertEquals("45610", resultado.edicao().idExterno());
+        assertEquals("0.5", resultado.edicao().numero());
+        assertEquals("170010", resultado.volume().idExterno());
     }
 
     @Test
