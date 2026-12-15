@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.Comparator;
 
 import br.com.hqhub.entity.Edicao;
+import br.com.hqhub.entity.Serie;
 import br.com.hqhub.entity.TipoSerie;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import io.quarkus.panache.common.Page;
@@ -186,8 +187,13 @@ public class EdicaoRepository implements PanacheRepository<Edicao> {
     public Edicao resolverOriginalComVinculos(Edicao original) {
         var serie = original.getSerie();
         if (serie.getTipoSerie() != TipoSerie.ESTRANGEIRA) return original;
+        return buscarVolumeComicVineConfirmado(serie)
+                .flatMap(id -> buscarCorrespondenteComicVine(null, id, original.getNumero())).orElse(original);
+    }
+
+    public Optional<String> buscarVolumeComicVineConfirmado(Serie serie) {
         List<?> volumes = entityManager.createNativeQuery("""
-                select id_volume from correspondencias_series_externas
+                select distinct id_volume from correspondencias_series_externas
                  where fonte_externa = 'COMICVINE'
                    and hqhub_normalizar_titulo_serie(titulo_catalogo) = hqhub_normalizar_titulo_serie(:titulo)
                    and hqhub_normalizar_titulo_serie(editora) = hqhub_normalizar_titulo_serie(:editora)
@@ -196,9 +202,8 @@ public class EdicaoRepository implements PanacheRepository<Edicao> {
                 .setParameter("titulo", serie.getTitulo())
                 .setParameter("editora", serie.getEditora().getNome())
                 .setParameter("ano", serie.getAnoInicio() == null ? -1 : serie.getAnoInicio())
-                .getResultList();
-        return volumes.stream().map(Object::toString).findFirst()
-                .flatMap(id -> buscarCorrespondenteComicVine(null, id, original.getNumero())).orElse(original);
+                .setMaxResults(2).getResultList();
+        return volumes.size() == 1 ? Optional.of(volumes.get(0).toString()) : Optional.empty();
     }
 
     public List<Long> listarIdsOriginaisCorrespondentes(Edicao original) {

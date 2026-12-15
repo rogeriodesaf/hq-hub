@@ -112,6 +112,11 @@ public class IntegracaoExternaService {
             String termo,
             Integer pagina,
             Integer tamanho) {
+        return buscarVolumesComicVine(termo, pagina, tamanho, null);
+    }
+
+    private PaginaRespostaDTO<VolumeComicVineRespostaDTO> buscarVolumesComicVine(
+            String termo, Integer pagina, Integer tamanho, Integer anoInicio) {
         validarComicVineConfigurada();
 
         if (termo == null || termo.isBlank()) {
@@ -123,12 +128,13 @@ public class IntegracaoExternaService {
         int offset = paginaTratada * tamanhoTratado;
 
         String termoBusca = tituloSerieParaBuscaComicVine(termo);
+        String filtro = "name:" + termoBusca + (anoInicio == null ? "" : ",start_year:" + anoInicio);
         String url = "https://comicvine.gamespot.com/api/volumes/?format=json"
                 + "&limit=" + tamanhoTratado
                 + "&offset=" + offset
                 + "&sort=start_year:asc"
                 + "&field_list=id,name,start_year,count_of_issues,publisher,site_detail_url,image,deck,description"
-                + "&filter=" + codificar("name:" + termoBusca)
+                + "&filter=" + codificar(filtro)
                 + "&api_key=" + codificar(comicVineChaveApi.orElseThrow());
         JsonNode raiz = executarGet(url);
         List<VolumeComicVineRespostaDTO> itens = StreamSupport.stream(raiz.path("results").spliterator(), false)
@@ -138,6 +144,61 @@ public class IntegracaoExternaService {
 
         return new PaginaRespostaDTO<>(itens, paginaTratada, tamanhoTratado, totalItens,
                 calcularTotalPaginas(totalItens, tamanhoTratado));
+    }
+
+    public Optional<String> buscarCapaOriginalComicVine(String serie, String numero, String editora,
+            Integer anoInicio, Integer anoEdicao, Optional<String> volumeConfirmado) {
+        validarComicVineConfigurada();
+        String numeroNormalizado = normalizarNumeroEdicao(numero);
+        if (numeroNormalizado.isEmpty() || numeroNormalizado.contains(",") || numeroNormalizado.contains("|")) {
+            return Optional.empty();
+        }
+
+        return volumeConfirmado.or(() -> buscarVolumeOriginalComicVine(serie, editora, anoInicio, anoEdicao))
+                .flatMap(volume -> buscarCapaNoVolumeComicVine(volume, numeroNormalizado, anoEdicao));
+    }
+
+    private Optional<String> buscarVolumeOriginalComicVine(String serie, String editora, Integer anoInicio,
+            Integer anoEdicao) {
+        if (estaVazio(serie) || estaVazio(editora) || (anoInicio == null && anoEdicao == null)) {
+            return Optional.empty();
+        }
+
+        String titulo = normalizarBuscaComicVine(tituloSerieParaBuscaComicVine(serie));
+        String nomeEditora = normalizarBuscaComicVine(editora).replaceFirst(" comics$", "");
+        var resposta = buscarVolumesComicVine(serie, 0, TAMANHO_MAXIMO_COMICVINE, anoInicio);
+        if (resposta.totalItens() > resposta.itens().size()) {
+            return Optional.empty();
+        }
+        var volumes = resposta.itens().stream()
+                .filter(volume -> anoInicio != null ? anoInicio.equals(volume.anoInicio())
+                        : volume.anoInicio() != null && volume.anoInicio() <= anoEdicao)
+                .filter(volume -> titulo.equals(normalizarBuscaComicVine(tituloSerieParaBuscaComicVine(volume.titulo()))))
+                .filter(volume -> nomeEditora.equals(normalizarBuscaComicVine(volume.editora()).replaceFirst(" comics$", "")))
+                .map(VolumeComicVineRespostaDTO::idExterno)
+                .filter(id -> id.matches("[0-9]+"))
+                .distinct().toList();
+        return volumes.size() == 1 ? Optional.of(volumes.get(0)) : Optional.empty();
+    }
+
+    private Optional<String> buscarCapaNoVolumeComicVine(String volume, String numero, Integer anoEdicao) {
+        String numeroBusca = "1/2".equals(numero) ? "½" : numero;
+        String url = "https://comicvine.gamespot.com/api/issues/?format=json&limit=2"
+                + "&field_list=id,volume,issue_number,cover_date,store_date,image"
+                + "&filter=" + codificar("volume:" + volume + ",issue_number:" + numeroBusca)
+                + "&api_key=" + codificar(comicVineChaveApi.orElseThrow());
+        JsonNode resposta = executarGet(url);
+        JsonNode resultados = resposta.path("results");
+        if (resposta.path("number_of_total_results").asInt() != 1 || resultados.size() != 1) {
+            return Optional.empty();
+        }
+
+        var edicao = montarEdicaoComicVine(resultados.get(0), false);
+        if (!volume.equals(edicao.idVolume()) || !numero.equals(normalizarNumeroEdicao(edicao.numero()))
+                || !anoComicVineCompativel(anoEdicao, edicao)) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(edicao.urlImagem()).filter(imagem -> !imagem.isBlank());
     }
 
     public Optional<EdicaoComicVineRespostaDTO> resolverEdicaoComicVineOriginal(

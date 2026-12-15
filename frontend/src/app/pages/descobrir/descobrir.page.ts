@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
+import { recuperarCapaOriginal, resolverUrlMidia, urlCapaOriginal } from '../../core/midia-url';
 import { PaginacaoComponent } from '../../shared/paginacao.component';
 import {
   CalculoInflacao,
@@ -206,7 +207,7 @@ interface EdicaoDescoberta {
                   [src]="edicao.urlImagem || capaReserva"
                   [alt]="edicao.titulo || 'Edição sem título'"
                   loading="lazy"
-                  (error)="usarCapaReserva($event)"
+                  (error)="usarCapaOriginalAlternativa($event, edicao.idInterno)"
                 />
                 <strong>#{{ edicao.numero || '-' }}</strong>
                 <span [title]="edicao.titulo || edicao.nomeVolume || volumeAtual.titulo">
@@ -508,7 +509,7 @@ interface EdicaoDescoberta {
           </header>
 
           <div class="detalhe-cabecalho">
-            <img [src]="capaEdicaoDetalhe() || capaReserva" [alt]="tituloEdicaoInterna(edicaoDetalhe()!)" (error)="usarCapaReserva($event)" />
+            <img [src]="capaEdicaoDetalhe() || capaReserva" [alt]="tituloEdicaoInterna(edicaoDetalhe()!)" (error)="usarCapaOriginalAlternativa($event, edicaoDetalhe()!.id)" />
             <div>
               <p class="rotulo">Coleciona HQ · {{ edicaoDetalhe()?.serie?.editora?.nome || 'Editora não informada' }}</p>
               <h2>{{ edicaoDetalhe()?.serie?.titulo }} #{{ edicaoDetalhe()?.numero }}</h2>
@@ -558,7 +559,7 @@ interface EdicaoDescoberta {
                     [src]="capaPublicacaoOriginal(publicacao) || capaReserva"
                     [alt]="tituloEdicaoOriginal(publicacao)"
                     loading="lazy"
-                    (error)="usarCapaReserva($event)"
+                    (error)="usarCapaOriginalAlternativa($event, publicacao.edicaoOriginal.id)"
                   />
                   <div>
                     <p class="rotulo">{{ rotuloStatus(publicacao.status) }}</p>
@@ -715,7 +716,6 @@ export class DescobrirPage implements OnInit {
   readonly linksDetalhe = signal<LinkEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
   readonly detalheComicVineInterno = signal<EdicaoComicVine | null>(null);
-  readonly capasComicVineOriginais = signal<Record<number, string>>({});
   readonly carregandoDetalhe = signal(false);
   readonly publicacoesRelacionadas = signal<PublicacaoRelacionada[]>([]);
   readonly carregandoPublicacoes = signal(false);
@@ -1061,7 +1061,6 @@ export class DescobrirPage implements OnInit {
         this.publicacoesComoOriginal.set(this.filtrarPublicacoesComoOriginal(publicacoesOriginais, historiaId));
         this.linksDetalhe.set(links);
         this.historiaEmFoco.set(historiaId);
-        this.carregarCapasOriginaisComicVine(publicacoes);
         this.carregarComplementoComicVine(edicao);
         this.carregandoDetalhe.set(false);
       },
@@ -1135,7 +1134,6 @@ export class DescobrirPage implements OnInit {
     this.linksDetalhe.set([]);
     this.historiaEmFoco.set(null);
     this.detalheComicVineInterno.set(null);
-    this.capasComicVineOriginais.set({});
     this.historicoDetalhes.set([]);
   }
 
@@ -1149,7 +1147,6 @@ export class DescobrirPage implements OnInit {
     this.historicoDetalhes.set(historico.slice(0, -1));
     this.edicaoDetalhe.set(null);
     this.detalheComicVineInterno.set(null);
-    this.capasComicVineOriginais.set({});
     this.linksDetalhe.set([]);
     this.abrirDetalhePorId(anterior.id);
   }
@@ -1268,13 +1265,17 @@ export class DescobrirPage implements OnInit {
   }
 
   capaEdicaoDetalhe() {
-    return this.edicaoDetalhe()?.urlCapa || this.detalheComicVineInterno()?.urlImagem || null;
+    const edicao = this.edicaoDetalhe();
+    return edicao ? resolverUrlMidia(edicao.urlCapa, urlCapaOriginal(edicao.id)) : null;
   }
 
   capaPublicacaoOriginal(publicacao: PublicacaoHistoria) {
-    return publicacao.edicaoOriginal.urlCapa
-      || this.capasComicVineOriginais()[publicacao.edicaoOriginal.id]
-      || null;
+    const original = publicacao.edicaoOriginal;
+    return resolverUrlMidia(original.urlCapa, urlCapaOriginal(original.id));
+  }
+
+  usarCapaOriginalAlternativa(evento: Event, edicaoId: number | null) {
+    recuperarCapaOriginal(evento, edicaoId, this.capaReserva);
   }
 
   descricaoEdicaoDetalhe() {
@@ -1349,69 +1350,7 @@ export class DescobrirPage implements OnInit {
 
     if (edicao.idComicVine) {
       this.carregarDetalheComicVine(edicao, edicao.idComicVine);
-      return;
     }
-
-    if (edicao.urlCapa) {
-      return;
-    }
-
-    if (!edicao.serie?.titulo || !edicao.numero) {
-      return;
-    }
-
-    this.api.resolverEdicaoComicVine(edicao.serie.titulo, edicao.numero).subscribe({
-      next: (detalhe) => {
-        if (this.edicaoDetalhe()?.id === edicao.id) {
-          this.detalheComicVineInterno.set(detalhe);
-        }
-      },
-      error: () => undefined,
-    });
-  }
-
-  private carregarCapasOriginaisComicVine(publicacoes: PublicacaoHistoria[]) {
-    this.capasComicVineOriginais.set({});
-
-    const edicoesOriginais = new Map<number, Edicao>();
-    publicacoes.forEach((publicacao) => {
-      if (!publicacao.edicaoOriginal.urlCapa) {
-        edicoesOriginais.set(publicacao.edicaoOriginal.id, publicacao.edicaoOriginal);
-      }
-    });
-
-    edicoesOriginais.forEach((edicao) => this.carregarCapaComicVineOriginal(edicao));
-  }
-
-  private carregarCapaComicVineOriginal(edicao: Edicao) {
-    if (edicao.idComicVine) {
-      this.carregarDetalheComicVineParaCapaOriginal(edicao.id, edicao.idComicVine);
-      return;
-    }
-
-    if (!edicao.serie?.titulo || !edicao.numero) {
-      return;
-    }
-
-    this.api.resolverEdicaoComicVine(edicao.serie.titulo, edicao.numero).subscribe({
-      next: (detalhe) => {
-        if (detalhe.urlImagem) {
-          this.capasComicVineOriginais.update((capas) => ({ ...capas, [edicao.id]: detalhe.urlImagem! }));
-        }
-      },
-      error: () => undefined,
-    });
-  }
-
-  private carregarDetalheComicVineParaCapaOriginal(edicaoId: number, idComicVine: string) {
-    this.api.buscarDetalheEdicaoComicVine(idComicVine).subscribe({
-      next: (detalhe) => {
-        if (detalhe.urlImagem) {
-          this.capasComicVineOriginais.update((capas) => ({ ...capas, [edicaoId]: detalhe.urlImagem! }));
-        }
-      },
-      error: () => undefined,
-    });
   }
 
   private carregarDetalheComicVine(edicao: Edicao, idComicVine: string) {
@@ -1579,7 +1518,7 @@ export class DescobrirPage implements OnInit {
       descricao: edicao.descricao,
       descricaoExibicao: edicao.descricaoExibicao,
       urlOrigem: edicao.urlComicVine || edicao.urlOrigem,
-      urlImagem: edicao.urlCapa,
+      urlImagem: resolverUrlMidia(edicao.urlCapa, urlCapaOriginal(edicao.id)),
       creditos: [],
       personagens: [],
       conteudos: [],

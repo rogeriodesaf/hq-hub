@@ -3,7 +3,6 @@ package br.com.hqhub.resource;
 import java.net.URI;
 import java.util.Optional;
 
-import br.com.hqhub.dto.EdicaoComicVineRespostaDTO;
 import br.com.hqhub.entity.Edicao;
 import br.com.hqhub.exception.RegraNegocioException;
 import br.com.hqhub.repository.EdicaoRepository;
@@ -29,7 +28,6 @@ public class CapaOriginalResource {
         try {
             return edicoes.buscarOriginalParaCapa(id)
                     .flatMap(this::buscarNaComicVine)
-                    .map(EdicaoComicVineRespostaDTO::urlImagem)
                     .flatMap(this::enderecoDeImagem)
                     .map(uri -> Response.temporaryRedirect(uri)
                             .header("Cache-Control", "public, max-age=3600").build())
@@ -41,15 +39,17 @@ public class CapaOriginalResource {
         }
     }
 
-    private Optional<EdicaoComicVineRespostaDTO> buscarNaComicVine(Edicao edicao) {
+    private Optional<String> buscarNaComicVine(Edicao edicao) {
         String idComicVine = edicao.getIdComicVine();
         if (idComicVine != null && idComicVine.matches("(?:4000-)?[0-9]+")) {
-            return Optional.of(integracao.buscarDetalheEdicaoComicVine(idComicVine));
+            return Optional.ofNullable(integracao.buscarDetalheEdicaoComicVine(idComicVine).urlImagem());
         }
 
+        var serie = edicao.getSerie();
         var data = edicao.getDataCobertura() != null ? edicao.getDataCobertura() : edicao.getDataPublicacao();
-        return integracao.resolverEdicaoComicVineOriginal(edicao.getSerie().getTitulo(), edicao.getNumero(),
-                data == null ? null : data.getYear(), edicao.getSerie().getEditora().getNome());
+        return integracao.buscarCapaOriginalComicVine(serie.getTitulo(), edicao.getNumero(),
+                serie.getEditora().getNome(), serie.getAnoInicio(), data == null ? null : data.getYear(),
+                edicoes.buscarVolumeComicVineConfirmado(serie));
     }
 
     private Optional<URI> enderecoDeImagem(String url) {

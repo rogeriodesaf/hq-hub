@@ -10,7 +10,7 @@ import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AutenticacaoService } from '../../core/autenticacao.service';
 import { CompartilhamentoService } from '../../core/compartilhamento.service';
-import { normalizarUrlMidia } from '../../core/midia-url';
+import { recuperarCapaOriginal, resolverUrlMidia, urlCapaOriginal } from '../../core/midia-url';
 import { PaginacaoComponent } from '../../shared/paginacao.component';
 import { environment } from '../../../environments/environment';
 import {
@@ -506,7 +506,7 @@ import {
         <article class="detalhe-painel publicacoes-brasil-painel" #modalPublicacoesBrasil tabindex="-1">
           <button class="fechar-detalhe" type="button" (click)="fecharPublicacoesBrasil()" aria-label="Fechar publicações no Brasil">×</button>
           <header class="publicacoes-brasil-cabecalho">
-            <img class="publicacoes-brasil-capa-original" [src]="capaEdicaoOriginal(originalPublicacoesAberta()!)" [alt]="'Capa original de ' + tituloEdicao(originalPublicacoesAberta()!)" (error)="usarCapaReserva($event)" />
+            <img class="publicacoes-brasil-capa-original" [src]="capaEdicaoOriginal(originalPublicacoesAberta()!)" [alt]="'Capa original de ' + tituloEdicao(originalPublicacoesAberta()!)" (error)="usarCapaOriginalAlternativa($event, originalPublicacoesAberta()!.id)" />
             <div>
               <p class="rotulo">🇧🇷 Publicações no Brasil</p>
               <h2 id="tituloPublicacoesBrasil">{{ tituloEdicao(originalPublicacoesAberta()!) }}</h2>
@@ -1087,7 +1087,7 @@ import {
               <div class="grade-publicacoes-originais mapa-brasil-originais">
                 @for (grupo of publicacoesOriginaisAgrupadas(); track grupo.edicao.id) {
                   <article class="publicacao-original-resumo">
-                    <img [src]="capaEdicaoOriginal(grupo.edicao)" [alt]="'Capa de ' + tituloEdicao(grupo.edicao)" loading="lazy" (error)="usarCapaReserva($event)" />
+                    <img [src]="capaEdicaoOriginal(grupo.edicao)" [alt]="'Capa de ' + tituloEdicao(grupo.edicao)" loading="lazy" (error)="usarCapaOriginalAlternativa($event, grupo.edicao.id)" />
                     <div>
                       <p class="rotulo">Publicação original</p>
                       <h4>{{ tituloEdicao(grupo.edicao) }}</h4>
@@ -1289,7 +1289,7 @@ import {
                   <article class="historia-editorial-card" [class.expandida]="historiaExpandida() === publicacao.historia.id">
                     <div class="historia-editorial-resumo">
                       <span class="historia-ordem">{{ ordem + 1 }}</span>
-                      <img class="capa-historia-original" [src]="capaEdicaoOriginal(publicacao.edicaoOriginal)" [alt]="tituloEdicaoOriginal(publicacao)" loading="lazy" (error)="usarCapaReserva($event)" />
+                      <img class="capa-historia-original" [src]="capaEdicaoOriginal(publicacao.edicaoOriginal)" [alt]="tituloEdicaoOriginal(publicacao)" loading="lazy" (error)="usarCapaOriginalAlternativa($event, publicacao.edicaoOriginal.id)" />
                       <div class="historia-editorial-texto">
                         <div class="historia-selos">
                           <span>{{ rotuloStatusCurto(publicacao.status) }}</span>
@@ -3694,9 +3694,11 @@ export class CatalogoPage implements OnInit, OnDestroy {
   }
 
   capaEdicaoOriginal(edicao: Edicao) {
-    return normalizarUrlMidia(edicao.urlCapa)
-      || normalizarUrlMidia(`/api/compartilhar/catalogo/capas-originais/${edicao.id}`)
-      || this.capaReserva;
+    return resolverUrlMidia(edicao.urlCapa, urlCapaOriginal(edicao.id));
+  }
+
+  usarCapaOriginalAlternativa(evento: Event, edicaoId: number) {
+    recuperarCapaOriginal(evento, edicaoId, this.capaReserva);
   }
 
   descricaoEdicaoDetalhe() {

@@ -48,3 +48,16 @@ export function normalizarUrlMidia(url: string | null | undefined): string | nul
 export function resolverUrlMidia(url: string | null | undefined, fallback = ''): string {
   return normalizarUrlMidia(url) || fallback;
 }
+
+export function urlCapaOriginal(edicaoId: number): string {
+  return resolverUrlMidia(`/api/compartilhar/catalogo/capas-originais/${edicaoId}`);
+}
+
+export function recuperarCapaOriginal(evento: Event, edicaoId: number | null, capaReserva: string) {
+  const imagem = evento.target as HTMLImageElement;
+  const alternativa = edicaoId == null ? capaReserva : urlCapaOriginal(edicaoId);
+  if (imagem.src.endsWith(capaReserva)) {
+    return;
+  }
+  imagem.src = imagem.src === new URL(alternativa, imagem.baseURI).href ? capaReserva : alternativa;
+}
