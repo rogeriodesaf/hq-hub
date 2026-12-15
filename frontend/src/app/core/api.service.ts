@@ -45,6 +45,7 @@ import {
   ItemColecao,
   LinkEdicao,
   PrecoLoja,
+  OfertaOmnibusNinja,
   MensagemDireta,
   NotificacaoSocial,
   PaginaResposta,
@@ -1091,6 +1092,10 @@ export class ApiService {
 
   consultarPrecosLojas(edicaoId: number) {
     return this.http.get<PrecoLoja[]>(`/api/catalogo-publico/edicoes/${edicaoId}/precos`);
+  }
+
+  consultarOfertasOmnibusNinja(edicaoId: number) {
+    return this.http.get<OfertaOmnibusNinja[]>(`/api/catalogo-publico/edicoes/${edicaoId}/precos/omnibus-ninja`);
   }
 
   cadastrarLinkEdicao(dto: {

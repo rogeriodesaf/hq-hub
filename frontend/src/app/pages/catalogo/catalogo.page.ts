@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { LucideArrowLeft, LucideArrowUpRight, LucideBookOpen, LucideCheck, LucideSearch, LucideShare2 } from '@lucide/angular';
-import { firstValueFrom, forkJoin, map } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AutenticacaoService } from '../../core/autenticacao.service';
@@ -22,6 +22,7 @@ import {
   EstatisticasCatalogo,
   LinkEdicao,
   PrecoLoja,
+  OfertaOmnibusNinja,
   PaginaResposta,
   ItemColecao,
   PublicacaoHistoria,
@@ -791,7 +792,10 @@ import {
                             </td>
                             <td>{{ loja.precoPorPagina == null ? '—' : formatarMoeda(loja.precoPorPagina) }}</td>
                             <td>{{ loja.disponibilidade ? rotuloDisponibilidadeOferta(loja.disponibilidade) : '—' }}</td>
-                            <td>{{ loja.consultadoEm ? (loja.consultadoEm | date:'dd/MM/yyyy') : '—' }}</td>
+                            <td>
+                              {{ loja.consultadoEm ? (loja.consultadoEm | date:'dd/MM/yyyy') : '—' }}
+                              @if (loja.omnibus) { <small>Fonte: Omnibus Ninja</small> }
+                            </td>
                             <td>
                               <a [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' — ' + loja.nome">{{ loja.acao }} <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
                             </td>
@@ -800,6 +804,13 @@ import {
                       </tbody>
                     </table>
                   </div>
+                  <p class="aviso-precos-ofertas">
+                    @if (comparadorOmnibusNinja(); as comparador) {
+                      <a [href]="comparador" target="_blank" rel="noopener noreferrer">Ver comparador e histórico no Omnibus Ninja</a>
+                    } @else {
+                      <a [href]="urlBuscaOmnibusNinja()" target="_blank" rel="noopener noreferrer">Buscar edição no Omnibus Ninja</a>
+                    }
+                  </p>
                   @if (podeEditarCatalogo()) {
                     <details class="cadastro-oferta-edicao">
                       <summary>Vincular produto de uma loja</summary>
@@ -1587,6 +1598,19 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly publicacaoHistoriasAberta = signal<number | null>(null);
   readonly linksDetalhe = signal<LinkEdicao[]>([]);
   readonly precosConsultados = signal<PrecoLoja[]>([]);
+  readonly ofertasOmnibusNinja = signal<{ edicaoId: number; ofertas: OfertaOmnibusNinja[] } | null>(null);
+  readonly referenciaOmnibusNinja = computed(() => {
+    const urls = new Set(this.linksDetalhe()
+      .filter((link) => link.tipo === 'REFERENCIA' && /^https:\/\/www\.omnibus\.ninja\/editions\/[a-z0-9-]+\/$/.test(link.url))
+      .map((link) => link.url));
+    return urls.size === 1 ? [...urls][0] : null;
+  });
+  readonly comparadorOmnibusNinja = computed(() => {
+    const resultado = this.ofertasOmnibusNinja();
+    return this.referenciaOmnibusNinja()
+      ?? (resultado?.edicaoId === this.edicaoDetalhe()?.id ? resultado?.ofertas[0]?.urlFonte : null)
+      ?? null;
+  });
   readonly consultandoPrecos = signal(false);
   readonly salvandoOferta = signal(false);
   novaOfertaLoja = '';
@@ -1639,6 +1663,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
           vendedor: consultaLoja?.vendedor ?? null,
           tipoOferta: consultaLoja?.tipoOferta ?? null,
           acessoRestrito: consultaLoja?.acessoRestrito ?? null,
+          omnibus: false,
         };
       })
       .sort((a, b) => Number(this.ofertaEmEstoque(b.disponibilidade)) - Number(this.ofertaEmEstoque(a.disponibilidade))
@@ -1649,15 +1674,33 @@ export class CatalogoPage implements OnInit, OnDestroy {
     for (const oferta of ofertas) {
       if (!porLoja.has(oferta.nome)) porLoja.set(oferta.nome, oferta);
     }
+    const externo = this.ofertasOmnibusNinja();
+    if (externo && externo.edicaoId === edicao?.id) {
+      for (const oferta of externo.ofertas) {
+        const local = porLoja.get(oferta.loja);
+        if (local && ((local.preco != null && local.consultadoEm) || local.disponibilidade)) continue;
+        const paginas = edicao.quantidadePaginas ?? 0;
+        porLoja.set(oferta.loja, {
+          nome: oferta.loja, pais: 'BR', url: oferta.url, parceiro: true,
+          acao: 'Ver na loja', linkId: local?.linkId ?? null, preco: oferta.preco,
+          precoPorPagina: paginas > 0 ? oferta.preco / paginas : null,
+          consultadoEm: oferta.atualizadoEm, percentualEconomia: null, disponibilidade: oferta.disponibilidade,
+          vendedor: null, tipoOferta: null, acessoRestrito: null, omnibus: true,
+        });
+      }
+    }
     for (const [nome, loja] of lojas) {
       if (porLoja.has(nome)) continue;
       porLoja.set(nome, {
         ...loja, nome, acao: 'Consultar loja', linkId: null, preco: null, precoPorPagina: null,
         consultadoEm: null, percentualEconomia: null, disponibilidade: null, vendedor: null,
-        tipoOferta: null, acessoRestrito: null,
+        tipoOferta: null, acessoRestrito: null, omnibus: false,
       });
     }
-    return [...porLoja.values()];
+    return [...porLoja.values()].sort((a, b) =>
+      Number(this.ofertaEmEstoque(b.disponibilidade)) - Number(this.ofertaEmEstoque(a.disponibilidade))
+      || Number(a.disponibilidade === 'OUT_OF_STOCK') - Number(b.disponibilidade === 'OUT_OF_STOCK')
+      || (a.preco ?? Infinity) - (b.preco ?? Infinity) || a.nome.localeCompare(b.nome, 'pt-BR'));
   });
   readonly menorPrecoDetalhe = computed(() => this.lojasParaConsultar()
     .find((loja) => loja.preco != null && this.ofertaEmEstoque(loja.disponibilidade)) ?? null);
@@ -2652,18 +2695,27 @@ export class CatalogoPage implements OnInit, OnDestroy {
   }
 
   private carregarPrecosLojas(edicaoId: number, links: LinkEdicao[]) {
-    if (!links.some((link) => link.tipo === 'COMPRA' || link.tipo === 'AMAZON')) return;
+    const temLojas = links.some((link) => link.tipo === 'COMPRA' || link.tipo === 'AMAZON');
+    const codigo = this.edicaoDetalhe()?.codigoBarras?.replace(/[^0-9]/g, '') || '';
+    const temOmnibus = /^97[89][0-9]{10}$/.test(codigo);
+    this.ofertasOmnibusNinja.set(null);
+    if (!temLojas && !temOmnibus) return;
     this.consultandoPrecos.set(true);
-    this.api.consultarPrecosLojas(edicaoId).subscribe({
-      next: (precos) => {
-        if (this.edicaoDetalhe()?.id !== edicaoId) return;
-        this.precosConsultados.set(precos);
-        this.consultandoPrecos.set(false);
-      },
-      error: () => {
-        if (this.edicaoDetalhe()?.id === edicaoId) this.consultandoPrecos.set(false);
-      },
+    forkJoin({
+      precos: temLojas ? this.api.consultarPrecosLojas(edicaoId).pipe(catchError(() => of([]))) : of([]),
+      ofertas: temOmnibus ? this.api.consultarOfertasOmnibusNinja(edicaoId).pipe(catchError(() => of([]))) : of([]),
+    }).subscribe(({ precos, ofertas }) => {
+      if (this.edicaoDetalhe()?.id !== edicaoId) return;
+      this.precosConsultados.set(precos);
+      this.ofertasOmnibusNinja.set({ edicaoId, ofertas });
+      this.consultandoPrecos.set(false);
     });
+  }
+
+  urlBuscaOmnibusNinja() {
+    const edicao = this.edicaoDetalhe();
+    const termo = [edicao?.serie?.titulo, edicao?.numero.match(/^\d+$/) ? edicao.numero : null].filter(Boolean).join(' ');
+    return `https://www.omnibus.ninja/editions/?q=${encodeURIComponent(termo)}`;
   }
 
   urlBuscaAmazon() {

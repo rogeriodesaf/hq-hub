@@ -10,6 +10,7 @@ import br.com.hqhub.entity.LinkEdicao;
 import br.com.hqhub.entity.TipoLinkEdicao;
 import br.com.hqhub.repository.EdicaoRepository;
 import br.com.hqhub.repository.LinkEdicaoRepository;
+import br.com.hqhub.service.OmnibusNinjaService;
 import br.com.hqhub.service.PrecoProdutoService;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -25,11 +26,28 @@ public class PrecoLojaResource {
     private final EdicaoRepository edicoes;
     private final LinkEdicaoRepository links;
     private final PrecoProdutoService precos;
+    private final OmnibusNinjaService omnibus;
 
-    public PrecoLojaResource(EdicaoRepository edicoes, LinkEdicaoRepository links, PrecoProdutoService precos) {
+    public PrecoLojaResource(EdicaoRepository edicoes, LinkEdicaoRepository links, PrecoProdutoService precos,
+            OmnibusNinjaService omnibus) {
         this.edicoes = edicoes;
         this.links = links;
         this.precos = precos;
+        this.omnibus = omnibus;
+    }
+
+    @GET
+    @Path("/{id}/precos/omnibus-ninja")
+    public Response consultarOmnibusNinja(@PathParam("id") Long id) {
+        Edicao edicao = edicoes.findByIdOptional(id)
+                .orElseThrow(() -> new WebApplicationException(Response.Status.NOT_FOUND));
+        List<String> referencias = links.list("edicao.id = ?1 and tipo = ?2", id, TipoLinkEdicao.REFERENCIA)
+                .stream().map(LinkEdicao::getUrl).filter(omnibus::referenciaValida).distinct().toList();
+        List<OmnibusNinjaService.Oferta> ofertas = referencias.size() > 1 ? List.of()
+                : omnibus.consultar(referencias.isEmpty() ? null : referencias.getFirst(), edicao.getCodigoBarras(),
+                        edicao.getSerie() == null ? null : edicao.getSerie().getTitulo());
+        return Response.ok(ofertas, MediaType.APPLICATION_JSON)
+                .header("Cache-Control", "public, max-age=600").build();
     }
 
     @GET

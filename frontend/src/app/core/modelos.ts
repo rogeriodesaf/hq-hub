@@ -488,6 +488,15 @@ export interface PrecoLoja {
   acessoRestrito?: string | null;
 }
 
+export interface OfertaOmnibusNinja {
+  loja: string;
+  url: string;
+  preco: number;
+  disponibilidade: string | null;
+  atualizadoEm: string | null;
+  urlFonte: string;
+}
+
 export interface EstatisticasCatalogo {
   totalTitulos: number;
   totalEdicoes: number;
