@@ -14,21 +14,22 @@ class PrecoProdutoServiceTest {
     private final PrecoProdutoService service = new PrecoProdutoService(new ObjectMapper());
 
     @Test
-    void extraiPrecoSomenteQuandoIsbnEEstoqueConferem() {
+    void confirmaPrecoERegistraQuandoOProdutoEstaEsgotado() {
         String html = pagina("Absolute Batman Volume 01", "9786525940205", "InStock", "17.91");
-        assertEquals(new BigDecimal("17.91"), service.extrairPreco(html,
-                "978-6525940205", "Absolute Batman", null, "1").orElseThrow());
-        assertTrue(service.extrairPreco(html, "9786525953434", "Absolute Batman", null, "1").isEmpty());
-        assertTrue(service.extrairPreco(pagina("Absolute Batman Volume 01", "9786525940205", "OutOfStock", "17.91"),
-                "9786525940205", "Absolute Batman", null, "1").isEmpty());
+        assertEquals(new BigDecimal("17.91"), service.extrairOfertaEstruturada(html,
+                "978-6525940205", "Absolute Batman", null, "1").orElseThrow().preco());
+        assertTrue(service.extrairOfertaEstruturada(html, "9786525953434", "Absolute Batman", null, "1").isEmpty());
+        var esgotada = service.extrairOfertaCatalogo(pagina("Absolute Batman Volume 01", "9786525940205", "OutOfStock", "17.91"),
+                "9786525940205", "Absolute Batman", null, "1").orElseThrow();
+        assertEquals(new PrecoProdutoService.OfertaPagina(new BigDecimal("17.91"), "OUT_OF_STOCK"), esgotada);
     }
 
     @Test
     void semIsbnExigeTituloENumeroExatos() {
         String html = pagina("Absolute Batman Volume 01", "9786525940205", "InStock", "17.91");
-        assertEquals(new BigDecimal("17.91"), service.extrairPreco(html,
-                null, "Absolute Batman", null, "1").orElseThrow());
-        assertTrue(service.extrairPreco(html, null, "Absolute Batman", null, "2").isEmpty());
+        assertEquals(new BigDecimal("17.91"), service.extrairOfertaEstruturada(html,
+                null, "Absolute Batman", null, "1").orElseThrow().preco());
+        assertTrue(service.extrairOfertaEstruturada(html, null, "Absolute Batman", null, "2").isEmpty());
     }
 
     @Test
@@ -39,8 +40,8 @@ class PrecoProdutoServiceTest {
                 + "{\"@type\":\"Product\",\"name\":\"Absolute Batman Volume 01\",\"sku\":\"9786525940205\","
                 + "\"offers\":{\"price\":\"17.91\",\"priceCurrency\":\"BRL\",\"availability\":\"https://schema.org/InStock\"}}]}"
                 + "</script>";
-        assertEquals(new BigDecimal("17.91"), service.extrairPreco(html,
-                "9786525940205", "Absolute Batman", null, "1").orElseThrow());
+        assertEquals(new BigDecimal("17.91"), service.extrairOfertaEstruturada(html,
+                "9786525940205", "Absolute Batman", null, "1").orElseThrow().preco());
     }
 
     @Test
@@ -55,17 +56,17 @@ class PrecoProdutoServiceTest {
                 + "{\"price\":\"10.00\",\"priceCurrency\":\"BRL\","
                 + "\"availability\":\"https://schema.org/OutOfStock\"}]}</script>";
 
-        assertEquals(new BigDecimal("32.68"), service.extrairPreco(html,
-                "9786525940205", "Absolute Batman", null, "1").orElseThrow());
+        assertEquals(new BigDecimal("32.68"), service.extrairOfertaEstruturada(html,
+                "9786525940205", "Absolute Batman", null, "1").orElseThrow().preco());
     }
 
     @Test
     void usaTituloExatoQuandoAPaginaNaoExibeOCodigoDeBarras() {
         String html = pagina("Absolute Batman Volume 01", "B0EXAMPLE1", "InStock", "32.68");
 
-        assertEquals(new BigDecimal("32.68"), service.extrairPrecoCatalogo(html,
-                "9786525940205", "Absolute Batman", null, "1").orElseThrow());
-        assertTrue(service.extrairPrecoCatalogo(pagina("Absolute Batman Volume 02", "B0EXAMPLE2",
+        assertEquals(new BigDecimal("32.68"), service.extrairOfertaCatalogo(html,
+                "9786525940205", "Absolute Batman", null, "1").orElseThrow().preco());
+        assertTrue(service.extrairOfertaCatalogo(pagina("Absolute Batman Volume 02", "B0EXAMPLE2",
                 "InStock", "32.68"), "9786525940205", "Absolute Batman", null, "1").isEmpty());
     }
 
@@ -84,9 +85,9 @@ class PrecoProdutoServiceTest {
                 </body></html>
                 """;
 
-        assertEquals(new BigDecimal("32.68"), service.extrairPrecoCatalogo(html,
-                "9786525940205", "Absolute Batman", null, "1").orElseThrow());
-        assertTrue(service.extrairPrecoCatalogo(html, "9786525940205",
+        assertEquals(new BigDecimal("32.68"), service.extrairOfertaCatalogo(html,
+                "9786525940205", "Absolute Batman", null, "1").orElseThrow().preco());
+        assertTrue(service.extrairOfertaCatalogo(html, "9786525940205",
                 "Absolute Batman", null, "2").isEmpty());
     }
 
@@ -109,9 +110,9 @@ class PrecoProdutoServiceTest {
                 </body></html>
                 """;
 
-        assertEquals(new BigDecimal("286.90"), service.extrairPrecoCatalogo(html,
+        assertEquals(new BigDecimal("286.90"), service.extrairOfertaCatalogo(html,
                 "9786555125906", "John Constantine, Hellblazer - Condenado",
-                "John Constantine, Hellblazer - Condenado Vol. 6", "6").orElseThrow());
+                "John Constantine, Hellblazer - Condenado Vol. 6", "6").orElseThrow().preco());
     }
 
     private String pagina(String titulo, String sku, String estoque, String preco) {

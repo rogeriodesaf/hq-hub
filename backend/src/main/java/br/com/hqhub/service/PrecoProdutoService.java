@@ -140,26 +140,29 @@ public class PrecoProdutoService {
                     .GET().build();
             HttpResponse<String> resposta = http.send(pedido, HttpResponse.BodyHandlers.ofString());
             if (resposta.statusCode() != 200 || resposta.body().length() > 2_000_000) return Optional.empty();
-            Optional<BigDecimal> preco = extrairPrecoCatalogo(resposta.body(), edicao.getCodigoBarras(),
+            return extrairOfertaCatalogo(resposta.body(), edicao.getCodigoBarras(),
                     edicao.getSerie() == null ? null : edicao.getSerie().getTitulo(),
-                    edicao.getTitulo(), edicao.getNumero());
-            return preco
-                    .map(valor -> new PrecoLojaDTO(link.getId(), LOJAS.get(uri.getHost().toLowerCase(Locale.ROOT)),
-                            link.getUrl(), valor, consulta));
+                    edicao.getTitulo(), edicao.getNumero())
+                    .map(oferta -> new PrecoLojaDTO(link.getId(), LOJAS.get(uri.getHost().toLowerCase(Locale.ROOT)),
+                            link.getUrl(), oferta.preco(), consulta, null, oferta.disponibilidade(), null, null, null));
         } catch (Exception erro) {
             // Sites que bloqueiam consulta automatica nao geram uma cotacao nem expõem dados no log.
             return Optional.empty();
         }
     }
 
-    Optional<BigDecimal> extrairPrecoCatalogo(String html, String codigoBarras, String tituloSerie,
+    Optional<OfertaPagina> extrairOfertaCatalogo(String html, String codigoBarras, String tituloSerie,
             String tituloEdicao, String numero) {
-        Optional<BigDecimal> preco = extrairPreco(html, codigoBarras, tituloSerie, tituloEdicao, numero);
-        if (preco.isPresent()) return preco;
-
-        Optional<BigDecimal> precoPorTitulo = extrairPreco(html, null, tituloSerie, tituloEdicao, numero);
-        if (precoPorTitulo.isPresent()) return precoPorTitulo;
-        return extrairPrecoVisivel(html, tituloSerie, tituloEdicao, numero);
+        Optional<OfertaPagina> estruturada = extrairOfertaEstruturada(html, codigoBarras, tituloSerie, tituloEdicao, numero)
+                .or(() -> digitos(codigoBarras).isEmpty() ? Optional.empty()
+                        : extrairOfertaEstruturada(html, null, tituloSerie, tituloEdicao, numero));
+        if (estruturada.filter(oferta -> oferta.preco() != null || "OUT_OF_STOCK".equals(oferta.disponibilidade())).isPresent()) {
+            return estruturada;
+        }
+        String disponibilidade = estruturada.map(OfertaPagina::disponibilidade).orElse(null);
+        return extrairPrecoVisivel(html, tituloSerie, tituloEdicao, numero)
+                .map(preco -> new OfertaPagina(preco, disponibilidade))
+                .or(() -> estruturada);
     }
 
     private Optional<BigDecimal> extrairPrecoVisivel(String html, String tituloSerie,
@@ -264,10 +267,10 @@ public class PrecoProdutoService {
         }).preco();
     }
 
-    Optional<BigDecimal> extrairPreco(String html, String codigoBarras, String tituloSerie,
+    Optional<OfertaPagina> extrairOfertaEstruturada(String html, String codigoBarras, String tituloSerie,
             String tituloEdicao, String numero) {
         Matcher blocos = JSON_LD.matcher(html);
-        BigDecimal menorPreco = null;
+        OfertaPagina melhor = null;
         while (blocos.find()) {
             try {
                 JsonNode produto = encontrarProduto(json.readTree(blocos.group(1)), 0,
@@ -276,34 +279,51 @@ public class PrecoProdutoService {
                 JsonNode ofertas = produto.path("offers");
                 if (ofertas.isArray()) {
                     for (JsonNode oferta : ofertas) {
-                        menorPreco = menorPreco(menorPreco, precoDaOferta(oferta));
+                        melhor = preferirOferta(melhor, ofertaDaPagina(oferta));
                     }
                 } else {
-                    menorPreco = menorPreco(menorPreco, precoDaOferta(ofertas));
+                    melhor = preferirOferta(melhor, ofertaDaPagina(ofertas));
                 }
             } catch (Exception erro) {
                 // Metadados invalidos nao podem ser tratados como um preco confirmado.
             }
         }
-        return Optional.ofNullable(menorPreco);
+        return Optional.ofNullable(melhor);
     }
 
-    private Optional<BigDecimal> precoDaOferta(JsonNode oferta) {
-        String disponibilidade = oferta.path("availability").asText("");
+    private OfertaPagina ofertaDaPagina(JsonNode oferta) {
+        String estoque = oferta.path("availability").asText("");
+        String disponibilidade = switch (estoque.substring(Math.max(estoque.lastIndexOf('/'), estoque.lastIndexOf('#')) + 1)) {
+            case "InStock", "OnlineOnly" -> "IN_STOCK";
+            case "LimitedAvailability" -> "IN_STOCK_SCARCE";
+            case "PreOrder", "PreSale" -> "PREORDER";
+            case "BackOrder" -> "LEADTIME";
+            case "OutOfStock", "SoldOut", "Discontinued" -> "OUT_OF_STOCK";
+            default -> null;
+        };
         String moeda = oferta.path("priceCurrency").asText("");
-        if (!disponibilidade.endsWith("/InStock") || !"BRL".equalsIgnoreCase(moeda)) return Optional.empty();
+        if (disponibilidade == null) return null;
         JsonNode valor = oferta.hasNonNull("price") ? oferta.path("price") : oferta.path("lowPrice");
+        BigDecimal preco = null;
         try {
-            BigDecimal preco = new BigDecimal(valor.asText("0"));
-            return preco.signum() > 0 ? Optional.of(preco) : Optional.empty();
+            if ("BRL".equalsIgnoreCase(moeda)) {
+                BigDecimal lido = new BigDecimal(valor.asText("0"));
+                if (lido.signum() > 0) preco = lido;
+            }
         } catch (NumberFormatException erro) {
-            return Optional.empty();
+            // Podemos informar estoque mesmo quando a loja não fornece um preço válido.
         }
+        return new OfertaPagina(preco, disponibilidade);
     }
 
-    private BigDecimal menorPreco(BigDecimal atual, Optional<BigDecimal> candidato) {
-        if (candidato.isEmpty()) return atual;
-        return atual == null || candidato.get().compareTo(atual) < 0 ? candidato.get() : atual;
+    private OfertaPagina preferirOferta(OfertaPagina atual, OfertaPagina candidata) {
+        if (candidata == null) return atual;
+        if (atual == null || candidata.prioridade() < atual.prioridade()) return candidata;
+        if (candidata.prioridade() == atual.prioridade() && candidata.preco() != null
+                && (atual.preco() == null || candidata.preco().compareTo(atual.preco()) < 0)) {
+            return candidata;
+        }
+        return atual;
     }
 
     private JsonNode encontrarProduto(JsonNode no, int profundidade, String codigoBarras,
@@ -352,6 +372,16 @@ public class PrecoProdutoService {
             resultado.append(parte.replaceFirst("^0+(?=\\d)", ""));
         }
         return resultado.toString();
+    }
+
+    record OfertaPagina(BigDecimal preco, String disponibilidade) {
+        int prioridade() {
+            return switch (disponibilidade) {
+                case "IN_STOCK", "IN_STOCK_SCARCE", "LEADTIME" -> 0;
+                case "PREORDER" -> 1;
+                default -> 2;
+            };
+        }
     }
 
     private record Cache(Optional<PrecoLojaDTO> preco, Instant validade) {

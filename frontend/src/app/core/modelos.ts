@@ -479,7 +479,7 @@ export interface PrecoLoja {
   linkId: number;
   loja: string;
   url: string;
-  preco: number;
+  preco: number | null;
   consultadoEm: string;
   percentualEconomia?: number | null;
   disponibilidade?: string | null;

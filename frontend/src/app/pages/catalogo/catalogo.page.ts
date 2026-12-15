@@ -753,8 +753,7 @@ import {
                 <div class="bloco-compra">
                   <div class="cabecalho-comparador-ofertas">
                     <div>
-                      <h3>Onde comprar esta edição</h3>
-                      <p>Preços identificados nas ofertas disponíveis; confira as condições na loja.</p>
+                      <h3 id="tituloComparadorOfertas">Comparar preços</h3>
                       @if (edicaoDetalhe()?.precoCapa; as precoCapa) {
                         <p class="preco-capa-referencia">
                           <span class="preco-capa-valor">{{ formatarMoeda(precoCapa) }}</span>
@@ -763,35 +762,43 @@ import {
                       }
                     </div>
                     @if (menorPrecoDetalhe(); as menor) {
-                      <strong>Menor preço verificado na {{ menor.loja }}: {{ formatarMoeda(menor.precoExibido!) }}</strong>
-                    } @else {
-                      <strong>Nenhuma oferta de loja identificada</strong>
+                      <strong>Melhor preço disponível: {{ formatarMoeda(menor.preco!) }} na {{ menor.nome }}</strong>
                     }
                   </div>
                   @if (consultandoPrecos()) {
                     <p class="aviso-precos-ofertas" role="status">Consultando ofertas e preços nas lojas...</p>
                   }
-                  <div class="lista-ofertas-edicao" aria-label="Lojas e preços desta edição">
-                    @for (loja of lojasParaConsultar(); track loja.linkId ?? loja.nome) {
-                      <a class="oferta-edicao" [class.melhor-oferta]="loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId" [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' ' + loja.nome + (loja.preco != null ? ', ' + formatarMoeda(loja.preco) : ', sem preço identificado')">
-                        <span class="oferta-loja-identidade">
-                          <strong>{{ loja.nome }} — {{ loja.preco != null ? formatarMoeda(loja.preco) : 'Sem preço identificado' }}</strong>
-                          <small>{{ loja.acao }}</small>
-                          @if (loja.vendedor) { <small>Vendido por {{ loja.vendedor }}</small> }
-                          @if (loja.disponibilidade) { <small>{{ rotuloDisponibilidadeOferta(loja.disponibilidade) }}</small> }
-                          @if (loja.tipoOferta) { <small>{{ rotuloTipoOferta(loja.tipoOferta) }}</small> }
-                          @if (loja.acessoRestrito) { <small>{{ rotuloAcessoOferta(loja.acessoRestrito) }}</small> }
-                          @if (loja.percentualEconomia != null) {
-                            <small>{{ loja.percentualEconomia }}% abaixo do preço de capa catalogado</small>
-                          }
-                          @if (loja.linkId != null && menorPrecoDetalhe()?.link?.id === loja.linkId) { <small class="menor-oferta-rotulo">Menor preço desta edição</small> }
-                        </span>
-                        <span class="oferta-loja-valor">
-                          @if (loja.consultadoEm) { <small>Consultado em {{ loja.consultadoEm | date:'dd/MM/yyyy HH:mm' }}</small> }
-                        </span>
-                        <svg lucideArrowUpRight size="15" aria-hidden="true"></svg>
-                      </a>
-                    }
+                  <div class="tabela-ofertas-rolagem" role="region" aria-labelledby="tituloComparadorOfertas" tabindex="0">
+                    <table class="tabela-ofertas" aria-labelledby="tituloComparadorOfertas">
+                      <thead>
+                        <tr><th scope="col">Loja</th><th scope="col">País</th><th scope="col">Preço</th><th scope="col">R$/pág</th><th scope="col">Disponibilidade</th><th scope="col">Atualizado em</th><th scope="col">Link</th></tr>
+                      </thead>
+                      <tbody>
+                        @for (loja of lojasParaConsultar(); track loja.nome) {
+                          <tr [class.melhor-oferta]="menorPrecoDetalhe() === loja">
+                            <th scope="row">
+                              {{ loja.nome }}
+                              @if (menorPrecoDetalhe() === loja) { <small class="melhor-preco-rotulo">Melhor preço</small> }
+                              @if (loja.vendedor) { <small>Vendido por {{ loja.vendedor }}</small> }
+                            </th>
+                            <td>{{ loja.pais || '—' }}</td>
+                            <td>
+                              @if (loja.preco != null) { <strong>{{ formatarMoeda(loja.preco) }}</strong> }
+                              @else { <span>{{ loja.linkId == null ? 'Não monitorado' : 'Sem preço' }}</span> }
+                              @if (loja.percentualEconomia != null) { <small>{{ loja.percentualEconomia }}% abaixo do preço de capa</small> }
+                              @if (loja.tipoOferta) { <small>{{ rotuloTipoOferta(loja.tipoOferta) }}</small> }
+                              @if (loja.acessoRestrito && loja.acessoRestrito !== 'ALL') { <small>{{ rotuloAcessoOferta(loja.acessoRestrito) }}</small> }
+                            </td>
+                            <td>{{ loja.precoPorPagina == null ? '—' : formatarMoeda(loja.precoPorPagina) }}</td>
+                            <td>{{ loja.disponibilidade ? rotuloDisponibilidadeOferta(loja.disponibilidade) : '—' }}</td>
+                            <td>{{ loja.consultadoEm ? (loja.consultadoEm | date:'dd/MM/yyyy') : '—' }}</td>
+                            <td>
+                              <a [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' — ' + loja.nome">{{ loja.acao }} <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
                   </div>
                   @if (podeEditarCatalogo()) {
                     <details class="cadastro-oferta-edicao">
@@ -1586,96 +1593,91 @@ export class CatalogoPage implements OnInit, OnDestroy {
   novaOfertaUrl = '';
   novaOfertaPreco: number | null = null;
   novaOfertaData = new Date().toLocaleDateString('en-CA');
-  readonly ofertasDetalhe = computed(() => this.linksDetalhe()
-    .filter((link) => (link.tipo === 'AMAZON' || link.tipo === 'COMPRA') && /^https:\/\//i.test(link.url))
-    .map((link) => {
-      const precoAoVivo = this.precosConsultados().find((preco) => preco.linkId === link.id) || null;
-      let host = '';
-      try { host = new URL(link.url).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* URL inválida */ }
-      const loja = precoAoVivo?.loja || (link.tipo === 'AMAZON' ? 'Amazon'
-         : host.includes('mercadolivre.') ? 'Mercado Livre'
-         : host.includes('magazineluiza.') ? 'Magazine Luiza'
-         : host.includes('mundosinfinitos.') ? 'Mundos Infinitos'
-         : host.includes('comix.com.br') ? 'Comix Book Shop'
-         : host.includes('lojasebocultural.') ? 'Sebo Cultural'
-         : host.includes('panini.') ? 'Panini'
-        : host.includes('pipocaenanquim.') ? 'Pipoca & Nanquim'
-        : host || link.titulo || 'Loja');
-      const precoRegistrado = !!link.preco && link.preco > 0 ? link.preco : null;
-      const precoAtual = !!precoAoVivo || precoRegistrado != null;
-      const precoExibido = precoAoVivo?.preco ?? precoRegistrado;
-      return { link, loja, precoAoVivo, precoAtual, precoExibido };
-    })
-    .sort((a, b) => Number(b.precoAtual) - Number(a.precoAtual)
-      || (a.precoAtual && b.precoAtual ? a.precoExibido! - b.precoExibido! : a.loja.localeCompare(b.loja))));
-  readonly menorPrecoDetalhe = computed(() => {
-    const ofertas = this.ofertasDetalhe().filter((oferta) => oferta.precoExibido != null && oferta.precoExibido! > 0);
-    return ofertas.length ? ofertas.reduce((menor, oferta) =>
-      oferta.precoExibido! < menor.precoExibido! ? oferta : menor) : null;
-  });
   readonly lojasParaConsultar = computed(() => {
     const edicao = this.edicaoDetalhe();
     const termo = `${edicao?.serie?.titulo || ''} ${edicao?.numero || ''}`.trim();
-    const lojas = termo ? [
-      { nome: 'Mercado Livre', url: this.urlBuscaMercadoLivre(), acao: 'Pesquisar', parceiro: false },
-      { nome: 'Amazon', url: this.urlBuscaAmazon(), acao: 'Pesquisar', parceiro: false },
-      { nome: 'Magazine Luiza', url: 'https://www.magazineluiza.com.br/?partner_id=3440&promoter_id=5722111&gad_source=1&gad_campaignid=24423127396&gbraid=0AAAABFGNlyTdgo5mqeWs-mGvuNmEBNntZ&gclid=Cj0KCQiArNTYBhCTARIsAFDons_LobHzVh-lZMVt1wH8bbWyUbR3jCZSuN6oyYfSYnHZUigz4fGrPVEaArcOEALw_wcB', acao: 'Abrir loja', parceiro: true },
-      { nome: 'Mundos Infinitos', url: `https://mundosinfinitos.com.br/geek/solucoes/busca.aspx?t=${encodeURIComponent(termo)}`, acao: 'Pesquisar', parceiro: false },
-      { nome: 'Comix Book Shop', url: 'https://www.comix.com.br/', acao: 'Abrir loja', parceiro: false },
-      { nome: 'Sebo Cultural', url: 'https://lojasebocultural.com.br/', acao: 'Abrir loja', parceiro: false },
-    ] : [];
-    const ofertas = this.ofertasDetalhe();
-    const usadas = new Set<number>();
-    const principais = lojas.map((loja) => {
-      const ofertasDaLoja = ofertas.filter((item) => item.loja.toLocaleLowerCase() === loja.nome.toLocaleLowerCase());
-      const comPreco = ofertasDaLoja.filter((item) => item.precoExibido != null && item.precoExibido > 0);
-      const oferta = (comPreco.length ? comPreco : ofertasDaLoja)
-        .reduce<(typeof ofertas)[number] | null>((menor, atual) =>
-          !menor || (atual.precoExibido != null && (menor.precoExibido == null || atual.precoExibido < menor.precoExibido))
-            ? atual : menor, null);
-      ofertasDaLoja.forEach((item) => usadas.add(item.link.id));
-      return {
-        ...loja,
-        url: oferta?.link.url || loja.url,
-        acao: oferta ? 'Ver produto' : loja.acao,
-        preco: oferta?.precoExibido ?? null,
-        consultadoEm: oferta?.precoAoVivo?.consultadoEm || (oferta?.precoAtual ? oferta.link.dataCapturacaoPreco : null),
-        linkId: oferta?.link.id ?? null,
-        percentualEconomia: oferta?.precoAoVivo?.percentualEconomia ?? null,
-        disponibilidade: oferta?.precoAoVivo?.disponibilidade ?? null,
-        vendedor: oferta?.precoAoVivo?.vendedor ?? null,
-        tipoOferta: oferta?.precoAoVivo?.tipoOferta ?? null,
-        acessoRestrito: oferta?.precoAoVivo?.acessoRestrito ?? null,
-      };
-    });
-    const outrasPorLoja = new Map<string, (typeof ofertas)[number][]>();
-    ofertas.filter((oferta) => !usadas.has(oferta.link.id)).forEach((oferta) => {
-      outrasPorLoja.set(oferta.loja, [...(outrasPorLoja.get(oferta.loja) || []), oferta]);
-    });
-    const outras = Array.from(outrasPorLoja.values()).map((ofertasDaLoja) => {
-      const comPreco = ofertasDaLoja.filter((oferta) => oferta.precoExibido != null && oferta.precoExibido > 0);
-      const oferta = (comPreco.length ? comPreco : ofertasDaLoja)
-        .reduce((menor, atual) => atual.precoExibido != null
-          && (menor.precoExibido == null || atual.precoExibido < menor.precoExibido) ? atual : menor);
-      return {
-        nome: oferta.loja,
-        url: oferta.link.url,
-        acao: 'Ver produto',
-        parceiro: false,
-        preco: oferta.precoExibido,
-        consultadoEm: oferta.precoAoVivo?.consultadoEm || (oferta.precoAtual ? oferta.link.dataCapturacaoPreco : null),
-        linkId: oferta.link.id,
-        percentualEconomia: oferta.precoAoVivo?.percentualEconomia ?? null,
-        disponibilidade: oferta.precoAoVivo?.disponibilidade ?? null,
-        vendedor: oferta.precoAoVivo?.vendedor ?? null,
-        tipoOferta: oferta.precoAoVivo?.tipoOferta ?? null,
-        acessoRestrito: oferta.precoAoVivo?.acessoRestrito ?? null,
-      };
-    });
-    return [...principais, ...outras].sort((a, b) =>
-      (a.preco ?? Number.POSITIVE_INFINITY) - (b.preco ?? Number.POSITIVE_INFINITY)
-      || a.nome.localeCompare(b.nome));
+    if (!termo) return [];
+
+    const consulta = encodeURIComponent(termo);
+    const lojas = new Map([
+      ['Amazon BR', { url: this.urlBuscaAmazon(), parceiro: false, pais: 'BR' }],
+      ['Panini', { url: `https://panini.com.br/catalogsearch/result/?q=${consulta}`, parceiro: false, pais: 'BR' }],
+      ['Magazine Luiza', { url: 'https://www.magazineluiza.com.br/?partner_id=3440&promoter_id=5722111', parceiro: true, pais: 'BR' }],
+      ['Mercado Livre', { url: this.urlBuscaMercadoLivre(), parceiro: false, pais: 'BR' }],
+      ['Shopee', { url: `https://shopee.com.br/search?keyword=${consulta}`, parceiro: false, pais: 'BR' }],
+      ['Mundos Infinitos', { url: `https://mundosinfinitos.com.br/geek/solucoes/busca.aspx?t=${consulta}`, parceiro: false, pais: 'BR' }],
+      ['Comix Book Shop', { url: 'https://www.comix.com.br/', parceiro: false, pais: 'BR' }],
+      ['Sebo Cultural', { url: 'https://lojasebocultural.com.br/', parceiro: false, pais: 'BR' }],
+    ]);
+    const precos = new Map(this.precosConsultados().map((preco) => [preco.linkId, preco]));
+    const ofertas = this.linksDetalhe()
+      .filter((link) => (link.tipo === 'AMAZON' || link.tipo === 'COMPRA')
+        && /^https:\/\//i.test(link.url) && URL.canParse(link.url))
+      .map((link) => {
+        const consultaLoja = precos.get(link.id);
+        const host = new URL(link.url).hostname.replace(/^www\./, '').toLowerCase();
+        const nome = this.nomeLojaOferta(link, host, consultaLoja?.loja);
+        const preco = consultaLoja ? consultaLoja.preco : link.preco;
+        const precoPositivo = preco != null && preco > 0 ? preco : null;
+        const precoCapa = edicao?.precoCapa ?? 0;
+        const paginas = edicao?.quantidadePaginas ?? 0;
+        const dadosLoja = lojas.get(nome);
+
+        return {
+          nome,
+          pais: dadosLoja?.pais ?? (host.endsWith('.com.br') ? 'BR' : ''),
+          url: link.url,
+          parceiro: dadosLoja?.parceiro === true || link.tipo === 'AMAZON',
+          acao: 'Ver na loja',
+          linkId: link.id as number | null,
+          preco: precoPositivo,
+          precoPorPagina: precoPositivo != null && paginas > 0 ? precoPositivo / paginas : null,
+          consultadoEm: consultaLoja?.consultadoEm ?? (precoPositivo != null ? link.dataCapturacaoPreco : null),
+          percentualEconomia: precoPositivo != null && precoCapa > precoPositivo
+            ? Math.floor(100 * (1 - precoPositivo / precoCapa)) || null : null,
+          disponibilidade: consultaLoja?.disponibilidade ?? null,
+          vendedor: consultaLoja?.vendedor ?? null,
+          tipoOferta: consultaLoja?.tipoOferta ?? null,
+          acessoRestrito: consultaLoja?.acessoRestrito ?? null,
+        };
+      })
+      .sort((a, b) => Number(this.ofertaEmEstoque(b.disponibilidade)) - Number(this.ofertaEmEstoque(a.disponibilidade))
+        || Number(a.disponibilidade === 'OUT_OF_STOCK') - Number(b.disponibilidade === 'OUT_OF_STOCK')
+        || (a.preco ?? Infinity) - (b.preco ?? Infinity) || a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    const porLoja = new Map<string, (typeof ofertas)[number]>();
+    for (const oferta of ofertas) {
+      if (!porLoja.has(oferta.nome)) porLoja.set(oferta.nome, oferta);
+    }
+    for (const [nome, loja] of lojas) {
+      if (porLoja.has(nome)) continue;
+      porLoja.set(nome, {
+        ...loja, nome, acao: 'Consultar loja', linkId: null, preco: null, precoPorPagina: null,
+        consultadoEm: null, percentualEconomia: null, disponibilidade: null, vendedor: null,
+        tipoOferta: null, acessoRestrito: null,
+      });
+    }
+    return [...porLoja.values()];
   });
+  readonly menorPrecoDetalhe = computed(() => this.lojasParaConsultar()
+    .find((loja) => loja.preco != null && this.ofertaEmEstoque(loja.disponibilidade)) ?? null);
+
+  private nomeLojaOferta(link: LinkEdicao, host: string, nomeConsultado?: string) {
+    if (link.tipo === 'AMAZON' || host === 'amazon.com.br') return 'Amazon BR';
+    if (host === 'panini.com.br') return 'Panini';
+    if (host === 'shopee.com.br') return 'Shopee';
+    if (host === 'mercadolivre.com.br' || host.endsWith('.mercadolivre.com.br')) return 'Mercado Livre';
+    if (host === 'magazineluiza.com.br' || host === 'm.magazineluiza.com.br') return 'Magazine Luiza';
+    if (host === 'mundosinfinitos.com.br') return 'Mundos Infinitos';
+    if (host === 'comix.com.br') return 'Comix Book Shop';
+    if (host === 'lojasebocultural.com.br') return 'Sebo Cultural';
+    if (host === 'pipocaenanquim.com.br') return 'Pipoca & Nanquim';
+    return nomeConsultado || host || link.titulo || 'Loja';
+  }
+
+  private ofertaEmEstoque(status: string | null) {
+    return status === 'IN_STOCK' || status === 'IN_STOCK_SCARCE' || status === 'LEADTIME';
+  }
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
   readonly detalheComicVineInterno = signal<EdicaoComicVine | null>(null);
@@ -2084,12 +2086,15 @@ export class CatalogoPage implements OnInit, OnDestroy {
 
   private abrirDetalhePublico(edicaoId: number) {
     this.carregandoDetalhe.set(true);
+    this.precosConsultados.set([]);
+    this.consultandoPrecos.set(false);
     this.limparMapaBrasilDetalhe();
     this.publicacoesRelacionadasDetalhe.set([]);
     this.api.obterDetalheCatalogoPublico(edicaoId).subscribe({
       next: ({ edicao, links, conteudos, publicacoes, publicacoesOriginais, publicacoesRelacionadas }) => {
         this.edicaoDetalhe.set(edicao);
         this.linksDetalhe.set(links);
+        this.carregarPrecosLojas(edicao.id, links);
         this.conteudosDetalhe.set(conteudos);
         this.publicacoesDetalhe.set(publicacoes);
         this.urlsCapasPublicacoes.set(this.montarUrlsCapasPublicacoes(publicacoes));
@@ -3651,6 +3656,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
       IN_STOCK_SCARCE: 'Poucas unidades',
       LEADTIME: 'Disponível com prazo de envio',
       PREORDER: 'Pré-venda',
+      OUT_OF_STOCK: 'Esgotado',
     };
     return rotulos[disponibilidade] || disponibilidade;
   }
