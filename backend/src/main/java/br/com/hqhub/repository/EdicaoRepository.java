@@ -82,6 +82,17 @@ public class EdicaoRepository implements PanacheRepository<Edicao> {
         return find("serie.id = ?1 order by id", serieId).firstResultOptional();
     }
 
+    public Optional<Edicao> buscarOriginalParaCapa(Long edicaoId) {
+        return find("""
+                select edicao
+                  from Edicao edicao
+                  join fetch edicao.serie serie
+                  join fetch serie.editora
+                 where edicao.id = ?1
+                   and serie.tipoSerie = ?2
+                """, edicaoId, TipoSerie.ESTRANGEIRA).firstResultOptional();
+    }
+
     public boolean existePorNumeroESerieEmOutraEdicao(String numero, Long serieId, Long id) {
         return buscarPorNumeroESerie(numero, serieId)
                 .filter(edicao -> !edicao.getId().equals(id))

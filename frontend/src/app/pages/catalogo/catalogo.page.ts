@@ -10,6 +10,7 @@ import { firstValueFrom, forkJoin, map } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AutenticacaoService } from '../../core/autenticacao.service';
 import { CompartilhamentoService } from '../../core/compartilhamento.service';
+import { normalizarUrlMidia } from '../../core/midia-url';
 import { PaginacaoComponent } from '../../shared/paginacao.component';
 import { environment } from '../../../environments/environment';
 import {
@@ -504,7 +505,7 @@ import {
         <article class="detalhe-painel publicacoes-brasil-painel" #modalPublicacoesBrasil tabindex="-1">
           <button class="fechar-detalhe" type="button" (click)="fecharPublicacoesBrasil()" aria-label="Fechar publicações no Brasil">×</button>
           <header class="publicacoes-brasil-cabecalho">
-            <img class="publicacoes-brasil-capa-original" [src]="originalPublicacoesAberta()?.urlCapa || capaReserva" [alt]="'Capa original de ' + tituloEdicao(originalPublicacoesAberta()!)" (error)="usarCapaReserva($event)" />
+            <img class="publicacoes-brasil-capa-original" [src]="capaEdicaoOriginal(originalPublicacoesAberta()!)" [alt]="'Capa original de ' + tituloEdicao(originalPublicacoesAberta()!)" (error)="usarCapaReserva($event)" />
             <div>
               <p class="rotulo">🇧🇷 Publicações no Brasil</p>
               <h2 id="tituloPublicacoesBrasil">{{ tituloEdicao(originalPublicacoesAberta()!) }}</h2>
@@ -1057,7 +1058,7 @@ import {
               <div class="grade-publicacoes-originais mapa-brasil-originais">
                 @for (grupo of publicacoesOriginaisAgrupadas(); track grupo.edicao.id) {
                   <article class="publicacao-original-resumo">
-                    <img [src]="grupo.edicao.urlCapa || capaReserva" [alt]="'Capa de ' + tituloEdicao(grupo.edicao)" loading="lazy" (error)="usarCapaReserva($event)" />
+                    <img [src]="capaEdicaoOriginal(grupo.edicao)" [alt]="'Capa de ' + tituloEdicao(grupo.edicao)" loading="lazy" (error)="usarCapaReserva($event)" />
                     <div>
                       <p class="rotulo">Publicação original</p>
                       <h4>{{ tituloEdicao(grupo.edicao) }}</h4>
@@ -1259,7 +1260,7 @@ import {
                   <article class="historia-editorial-card" [class.expandida]="historiaExpandida() === publicacao.historia.id">
                     <div class="historia-editorial-resumo">
                       <span class="historia-ordem">{{ ordem + 1 }}</span>
-                      <img class="capa-historia-original" [src]="capaPublicacaoOriginal(publicacao) || capaReserva" [alt]="tituloEdicaoOriginal(publicacao)" loading="lazy" (error)="usarCapaReserva($event)" />
+                      <img class="capa-historia-original" [src]="capaEdicaoOriginal(publicacao.edicaoOriginal)" [alt]="tituloEdicaoOriginal(publicacao)" loading="lazy" (error)="usarCapaReserva($event)" />
                       <div class="historia-editorial-texto">
                         <div class="historia-selos">
                           <span>{{ rotuloStatusCurto(publicacao.status) }}</span>
@@ -1678,7 +1679,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
   readonly capasDetalhe = signal<CapaEdicao[]>([]);
   readonly historiaEmFoco = signal<number | null>(null);
   readonly detalheComicVineInterno = signal<EdicaoComicVine | null>(null);
-  readonly capasComicVineOriginais = signal<Record<number, string>>({});
   readonly carregandoResultados = signal(false);
   readonly carregandoSeries = signal(false);
   readonly erroSeries = signal(false);
@@ -2556,7 +2556,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
         this.carregarPrecosLojas(edicao.id, links);
         this.capasDetalhe.set(capas);
         this.historiaEmFoco.set(historiaId);
-        this.carregarCapasOriginaisComicVine(publicacoes);
         this.carregarComplementoComicVine(edicao);
         this.carregandoDetalhe.set(false);
         this.rolarPainelDetalheMobile();
@@ -2613,7 +2612,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
     this.limparImportacaoPanini();
     this.historiaEmFoco.set(null);
     this.detalheComicVineInterno.set(null);
-    this.capasComicVineOriginais.set({});
     this.historicoDetalhes.set([]);
   }
 
@@ -2627,7 +2625,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
     this.historicoDetalhes.set(historico.slice(0, -1));
     this.edicaoDetalhe.set(null);
     this.detalheComicVineInterno.set(null);
-    this.capasComicVineOriginais.set({});
     this.linksDetalhe.set([]);
     this.precosConsultados.set([]);
     this.consultandoPrecos.set(false);
@@ -2785,11 +2782,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
     }).subscribe({
       next: (edicaoAtualizada) => {
         this.atualizarEdicaoOriginalNasPublicacoes(edicaoAtualizada);
-        this.capasComicVineOriginais.update((capas) => {
-          const atualizadas = { ...capas };
-          delete atualizadas[edicaoAtualizada.id];
-          return atualizadas;
-        });
         this.salvandoCapaPublicacao.set(null);
         this.mensagem.set('Capa da edicao original salva.');
       },
@@ -3242,9 +3234,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
         ...urls,
         [publicacao.id]: publicacao.edicaoOriginal.urlCapa || '',
       }));
-      if (!publicacao.edicaoOriginal.urlCapa) {
-        this.carregarCapaComicVineOriginal(publicacao.edicaoOriginal);
-      }
       this.limparFormularioVinculoOriginal();
       this.mensagem.set('HQ original vinculada a esta edicao.');
     } catch {
@@ -3636,10 +3625,10 @@ export class CatalogoPage implements OnInit, OnDestroy {
     this.fecharCapaAmpliada();
   }
 
-  capaPublicacaoOriginal(publicacao: PublicacaoHistoria) {
-    return publicacao.edicaoOriginal.urlCapa
-      || this.capasComicVineOriginais()[publicacao.edicaoOriginal.id]
-      || null;
+  capaEdicaoOriginal(edicao: Edicao) {
+    return normalizarUrlMidia(edicao.urlCapa)
+      || normalizarUrlMidia(`/api/compartilhar/catalogo/capas-originais/${edicao.id}`)
+      || this.capaReserva;
   }
 
   descricaoEdicaoDetalhe() {
@@ -4272,50 +4261,6 @@ export class CatalogoPage implements OnInit, OnDestroy {
         if (this.edicaoDetalhe()?.id === edicao.id) {
           this.detalheComicVineInterno.set(detalhe);
           this.persistirCapaComicVine(edicao, detalhe.urlImagem);
-        }
-      },
-      error: () => undefined,
-    });
-  }
-
-  private carregarCapasOriginaisComicVine(publicacoes: PublicacaoHistoria[]) {
-    this.capasComicVineOriginais.set({});
-
-    const edicoesOriginais = new Map<number, Edicao>();
-    publicacoes.forEach((publicacao) => {
-      if (!publicacao.edicaoOriginal.urlCapa) {
-        edicoesOriginais.set(publicacao.edicaoOriginal.id, publicacao.edicaoOriginal);
-      }
-    });
-
-    edicoesOriginais.forEach((edicao) => this.carregarCapaComicVineOriginal(edicao));
-  }
-
-  private carregarCapaComicVineOriginal(edicao: Edicao) {
-    if (edicao.idComicVine) {
-      this.carregarDetalheComicVineParaCapaOriginal(edicao.id, edicao.idComicVine);
-      return;
-    }
-
-    if (!edicao.serie?.titulo || !edicao.numero) {
-      return;
-    }
-
-    this.api.resolverEdicaoComicVine(edicao.serie.titulo, edicao.numero).subscribe({
-      next: (detalhe) => {
-        if (detalhe.urlImagem) {
-          this.capasComicVineOriginais.update((capas) => ({ ...capas, [edicao.id]: detalhe.urlImagem! }));
-        }
-      },
-      error: () => undefined,
-    });
-  }
-
-  private carregarDetalheComicVineParaCapaOriginal(edicaoId: number, idComicVine: string) {
-    this.api.buscarDetalheEdicaoComicVine(idComicVine).subscribe({
-      next: (detalhe) => {
-        if (detalhe.urlImagem) {
-          this.capasComicVineOriginais.update((capas) => ({ ...capas, [edicaoId]: detalhe.urlImagem! }));
         }
       },
       error: () => undefined,
