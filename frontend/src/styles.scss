@@ -6412,16 +6412,21 @@ app-painel-page .lancamento-selecionado label { display: grid !important; gap: 3
 
 .publicacao-original-resumo {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: clamp(100px, 38%, 160px) minmax(0, 1fr);
   gap: 0.9rem;
   align-items: start;
 }
 
 .publicacao-original-resumo > img {
-  width: 76px;
+  width: 100%;
   aspect-ratio: 2 / 3;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 8px;
+}
+
+.publicacao-original-resumo > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .publicacao-original-resumo h4,
