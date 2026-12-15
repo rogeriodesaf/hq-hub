@@ -2,6 +2,7 @@ package br.com.hqhub.resource;
 
 import java.net.URI;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import br.com.hqhub.entity.Edicao;
 import br.com.hqhub.exception.RegraNegocioException;
@@ -14,6 +15,9 @@ import jakarta.ws.rs.core.Response;
 
 @Path("/compartilhar/catalogo/capas-originais")
 public class CapaOriginalResource {
+    private static final Pattern URL_EDICAO_COMIC_VINE = Pattern.compile(
+            "https?://(?:www\\.)?comicvine\\.(?:gamespot\\.com|com)/[^/?#]+/4000-([0-9]+)/?(?:[?#].*)?");
+
     private final EdicaoRepository edicoes;
     private final IntegracaoExternaService integracao;
 
@@ -40,11 +44,31 @@ public class CapaOriginalResource {
     }
 
     private Optional<String> buscarNaComicVine(Edicao edicao) {
+        return identificarEdicaoNaComicVine(edicao)
+                .map(integracao::buscarDetalheEdicaoComicVine)
+                .map(detalhe -> detalhe.urlImagem())
+                .filter(url -> !url.isBlank())
+                .or(() -> buscarPorVolume(edicao));
+    }
+
+    private Optional<String> identificarEdicaoNaComicVine(Edicao edicao) {
         String idComicVine = edicao.getIdComicVine();
         if (idComicVine != null && idComicVine.matches("(?:4000-)?[0-9]+")) {
-            return Optional.ofNullable(integracao.buscarDetalheEdicaoComicVine(idComicVine).urlImagem());
+            return Optional.of(idComicVine);
         }
+        if (edicao.getUrlComicVine() != null) {
+            var url = URL_EDICAO_COMIC_VINE.matcher(edicao.getUrlComicVine().trim());
+            if (url.matches()) {
+                return Optional.of(url.group(1));
+            }
+        }
+        String idExterno = edicao.getIdExterno();
+        return "COMICVINE".equalsIgnoreCase(edicao.getFonteExterna())
+                && idExterno != null && idExterno.matches("(?:4000-)?[0-9]+")
+                        ? Optional.of(idExterno) : Optional.empty();
+    }
 
+    private Optional<String> buscarPorVolume(Edicao edicao) {
         var serie = edicao.getSerie();
         var data = edicao.getDataCobertura() != null ? edicao.getDataCobertura() : edicao.getDataPublicacao();
         return integracao.buscarCapaOriginalComicVine(serie.getTitulo(), edicao.getNumero(),

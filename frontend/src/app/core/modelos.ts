@@ -107,6 +107,7 @@ export interface Edicao {
   urlComicVine: string | null;
   idComicVine: string | null;
   serie: SerieResumo | null;
+  tipoSerie?: 'BRASILEIRA' | 'ESTRANGEIRA';
 }
 
 export type StatusCapaEdicao = 'PENDENTE' | 'APROVADA' | 'REJEITADA';
@@ -244,6 +245,7 @@ export interface LinkEdicao {
 
 export interface ResultadoPesquisaCatalogo {
   id: number | null;
+  edicaoEstrangeira?: boolean;
   idExterno: string | null;
   fonte: 'HQ_HUB' | 'COMIC_VINE';
   titulo: string | null;

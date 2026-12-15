@@ -91,6 +91,7 @@ public class EdicaoMapper {
                         serie.getId(),
                         serie.getTitulo(),
                         new EditoraResumoDTO(serie.getEditora().getId(), serie.getEditora().getNome())),
+                serie.getTipoSerie(),
                 edicao.getDataCriacao(),
                 edicao.getDataAtualizacao());
     }

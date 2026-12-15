@@ -254,7 +254,7 @@ class CompartilhamentoResourceTest {
                 "Conheça esta edição.", null, null, null, LocalDate.of(2021, 5, 1),
                 "https://img.example/capa.jpg", null, null, null, null, null,
                 null, null, null, null,
-                new SerieResumoDTO(7L, serie, new EditoraResumoDTO(3L, "Panini")), null, null);
+                new SerieResumoDTO(7L, serie, new EditoraResumoDTO(3L, "Panini")), null, null, null);
     }
 
     private SerieRespostaDTO serie(Long id, String titulo, Integer volume) {

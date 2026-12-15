@@ -249,7 +249,7 @@ import {
               <img
                 [src]="resultadosCatalogo().itens[0]?.urlCapa || capaReserva"
                 [alt]="'Capa de ' + serieAtual.titulo"
-                (error)="usarCapaReserva($event)"
+                (error)="usarCapaOriginalAlternativa($event, resultadosCatalogo().itens[0]?.edicaoEstrangeira ? resultadosCatalogo().itens[0].id : null)"
               />
             </div>
             <div class="titulo-colecao-selecionada">
@@ -412,7 +412,7 @@ import {
                   [src]="resultado.urlCapa || capaReserva"
                   [alt]="tituloResultadoCartao(resultado)"
                   loading="lazy"
-                  (error)="usarCapaReserva($event)"
+                  (error)="usarCapaOriginalAlternativa($event, resultado.edicaoEstrangeira ? resultado.id : null)"
                 />
               </button>
               @if (resultado.jaCadastrada && resultado.id && !serieSelecionada()) {
@@ -719,10 +719,10 @@ import {
               #botaoAmpliarCapa
               class="botao-ampliar-capa"
               type="button"
-              (click)="ampliarCapaEdicao()"
+              (click)="ampliarCapaEdicao(imagemCapaEdicao.src)"
               [attr.aria-label]="'Ampliar capa de ' + tituloEdicao(edicaoDetalhe()!)"
             >
-              <img [src]="capaEdicaoDetalhe() || capaReserva" [alt]="tituloEdicao(edicaoDetalhe()!)" (error)="usarCapaReserva($event)" />
+              <img #imagemCapaEdicao [src]="capaEdicaoDetalhe() || capaReserva" [alt]="tituloEdicao(edicaoDetalhe()!)" (error)="usarCapaOriginalAlternativa($event, edicaoDetalhe()?.tipoSerie === 'ESTRANGEIRA' ? edicaoDetalhe()!.id : null)" />
               <span aria-hidden="true">Ampliar capa</span>
             </button>
             <div>
@@ -1539,7 +1539,7 @@ import {
       <section class="visualizador-capa" role="dialog" aria-modal="true" [attr.aria-label]="edicaoDetalhe() ? 'Capa ampliada de ' + tituloEdicao(edicaoDetalhe()!) : 'Capa ampliada'" (click)="fecharCapaAmpliada()">
         <button #botaoFecharCapa class="fechar-capa-ampliada" type="button" (click)="fecharCapaAmpliada(); $event.stopPropagation()" aria-label="Fechar capa ampliada">×</button>
         <figure (click)="$event.stopPropagation()">
-          <img [src]="capaAmpliada()!" [alt]="edicaoDetalhe() ? 'Capa de ' + tituloEdicao(edicaoDetalhe()!) : 'Capa da edição'" (error)="usarCapaReserva($event)" />
+          <img [src]="capaAmpliada()!" [alt]="edicaoDetalhe() ? 'Capa de ' + tituloEdicao(edicaoDetalhe()!) : 'Capa da edição'" (error)="usarCapaOriginalAlternativa($event, edicaoDetalhe()?.tipoSerie === 'ESTRANGEIRA' ? edicaoDetalhe()!.id : null)" />
           <figcaption>Toque fora da capa ou use × para fechar</figcaption>
         </figure>
       </section>
@@ -3671,11 +3671,13 @@ export class CatalogoPage implements OnInit, OnDestroy {
   }
 
   capaEdicaoDetalhe() {
-    return this.edicaoDetalhe()?.urlCapa || this.detalheComicVineInterno()?.urlImagem || null;
+    const edicao = this.edicaoDetalhe();
+    return edicao?.tipoSerie === 'ESTRANGEIRA' ? this.capaEdicaoOriginal(edicao)
+      : edicao?.urlCapa || this.detalheComicVineInterno()?.urlImagem || null;
   }
 
-  ampliarCapaEdicao() {
-    this.capaAmpliada.set(this.capaEdicaoDetalhe() || this.capaReserva);
+  ampliarCapaEdicao(urlImagem: string) {
+    this.capaAmpliada.set(urlImagem || this.capaReserva);
     setTimeout(() => this.botaoFecharCapa?.nativeElement.focus(), 0);
   }
 
@@ -3697,7 +3699,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
     return resolverUrlMidia(edicao.urlCapa, urlCapaOriginal(edicao.id));
   }
 
-  usarCapaOriginalAlternativa(evento: Event, edicaoId: number) {
+  usarCapaOriginalAlternativa(evento: Event, edicaoId: number | null) {
     recuperarCapaOriginal(evento, edicaoId, this.capaReserva);
   }
 
@@ -4319,7 +4321,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
       return;
     }
 
-    if (edicao.urlCapa) {
+    if (edicao.urlCapa || edicao.tipoSerie === 'ESTRANGEIRA') {
       return;
     }
 
@@ -4652,7 +4654,7 @@ export class CatalogoPage implements OnInit, OnDestroy {
   }
 
   private persistirCapaComicVine(edicao: Edicao, urlImagem: string | null) {
-    if (!urlImagem || edicao.urlCapa || !this.podeEditarCatalogo()) {
+    if (!urlImagem || edicao.urlCapa || edicao.tipoSerie === 'ESTRANGEIRA' || !this.podeEditarCatalogo()) {
       return;
     }
     this.api.atualizarCapaEdicao(edicao.id, urlImagem).subscribe({
@@ -4852,15 +4854,17 @@ export class CatalogoPage implements OnInit, OnDestroy {
   }
 
   private paraResultadoInterno(edicao: Edicao): ResultadoPesquisaCatalogo {
+    const edicaoEstrangeira = edicao.tipoSerie === 'ESTRANGEIRA';
     return {
       id: edicao.id,
+      edicaoEstrangeira,
       idExterno: edicao.idComicVine || edicao.idExterno,
       fonte: 'HQ_HUB',
       titulo: edicao.titulo || edicao.serie?.titulo || null,
       numero: edicao.numero,
       nomeVolume: edicao.nomeVolume || edicao.serie?.titulo || null,
       serieVolume: edicao.serie?.volume ?? null,
-      urlCapa: edicao.urlCapa,
+      urlCapa: edicaoEstrangeira ? this.capaEdicaoOriginal(edicao) : edicao.urlCapa,
       dataPublicacao: edicao.dataPublicacao,
       jaCadastrada: true,
       urlOrigem: edicao.urlComicVine || edicao.urlOrigem,

@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import br.com.hqhub.entity.TipoSerie;
+
 public record EdicaoRespostaDTO(
         Long id,
         String numero,
@@ -27,6 +29,7 @@ public record EdicaoRespostaDTO(
         String urlComicVine,
         String idComicVine,
         SerieResumoDTO serie,
+        TipoSerie tipoSerie,
         LocalDateTime dataCriacao,
         LocalDateTime dataAtualizacao) {
 }
