@@ -4,6 +4,7 @@ import br.com.hqhub.dto.CadastroPublicacaoRelacionadaDTO;
 import br.com.hqhub.dto.PublicacaoRelacionadaRespostaDTO;
 import br.com.hqhub.entity.Edicao;
 import br.com.hqhub.entity.PublicacaoRelacionada;
+import br.com.hqhub.entity.TipoPublicacaoRelacionada;
 import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
@@ -37,5 +38,18 @@ public class PublicacaoRelacionadaMapper {
                 publicacao.getObservacoes(),
                 publicacao.getDataCriacao(),
                 publicacao.getDataAtualizacao());
+    }
+
+    public PublicacaoRelacionadaRespostaDTO paraRepublicacaoPorHistoria(Edicao atual, Edicao outra) {
+        return new PublicacaoRelacionadaRespostaDTO(
+                null,
+                edicaoMapper.paraResposta(atual),
+                edicaoMapper.paraResposta(outra),
+                TipoPublicacaoRelacionada.REPUBLICADA_EM,
+                "CATALOGO_HQHUB",
+                null,
+                "As edições compartilham pelo menos uma história com publicação confirmada no catálogo.",
+                null,
+                null);
     }
 }

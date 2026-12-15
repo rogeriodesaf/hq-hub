@@ -1,16 +1,21 @@
 package br.com.hqhub.service;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import br.com.hqhub.dto.CadastroPublicacaoRelacionadaDTO;
 import br.com.hqhub.dto.PublicacaoRelacionadaRespostaDTO;
 import br.com.hqhub.entity.Edicao;
 import br.com.hqhub.entity.PublicacaoRelacionada;
+import br.com.hqhub.entity.TipoPublicacaoRelacionada;
+import br.com.hqhub.entity.TipoSerie;
 import br.com.hqhub.exception.RecursoNaoEncontradoException;
 import br.com.hqhub.exception.RegraNegocioException;
 import br.com.hqhub.mapper.PublicacaoRelacionadaMapper;
 import br.com.hqhub.repository.EdicaoRepository;
+import br.com.hqhub.repository.PublicacaoHistoriaRepository;
 import br.com.hqhub.repository.PublicacaoRelacionadaRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -20,14 +25,17 @@ public class PublicacaoRelacionadaService {
 
     private final PublicacaoRelacionadaRepository publicacaoRelacionadaRepository;
     private final EdicaoRepository edicaoRepository;
+    private final PublicacaoHistoriaRepository publicacaoHistoriaRepository;
     private final PublicacaoRelacionadaMapper publicacaoRelacionadaMapper;
 
     public PublicacaoRelacionadaService(
             PublicacaoRelacionadaRepository publicacaoRelacionadaRepository,
             EdicaoRepository edicaoRepository,
+            PublicacaoHistoriaRepository publicacaoHistoriaRepository,
             PublicacaoRelacionadaMapper publicacaoRelacionadaMapper) {
         this.publicacaoRelacionadaRepository = publicacaoRelacionadaRepository;
         this.edicaoRepository = edicaoRepository;
+        this.publicacaoHistoriaRepository = publicacaoHistoriaRepository;
         this.publicacaoRelacionadaMapper = publicacaoRelacionadaMapper;
     }
 
@@ -52,9 +60,9 @@ public class PublicacaoRelacionadaService {
 
     @Transactional
     public List<PublicacaoRelacionadaRespostaDTO> listarPorEdicao(Long edicaoId) {
-        buscarEdicaoPorId(edicaoId);
+        Edicao atual = buscarEdicaoPorId(edicaoId);
 
-        return publicacaoRelacionadaRepository
+        var cadastradas = publicacaoRelacionadaRepository
                 .list("edicaoOrigem.id = ?1 or edicaoDestino.id = ?1", edicaoId)
                 .stream()
                 .sorted(Comparator.comparing(PublicacaoRelacionada::getTipo)
@@ -62,6 +70,22 @@ public class PublicacaoRelacionadaService {
                         .thenComparing(item -> item.getEdicaoDestino().getNumero()))
                 .map(publicacaoRelacionadaMapper::paraResposta)
                 .toList();
+        if (atual.getSerie().getTipoSerie() != TipoSerie.BRASILEIRA) {
+            return cadastradas;
+        }
+
+        var republicacoesCadastradas = cadastradas.stream()
+                .filter(item -> item.tipo() == TipoPublicacaoRelacionada.REPUBLICADA_EM)
+                .map(item -> item.edicaoOrigem().id().equals(edicaoId)
+                        ? item.edicaoDestino().id() : item.edicaoOrigem().id())
+                .collect(Collectors.toSet());
+        var resultado = new ArrayList<>(cadastradas);
+        for (Edicao outra : publicacaoHistoriaRepository.listarEdicoesBrasileirasComHistoriasEmComum(edicaoId)) {
+            if (republicacoesCadastradas.add(outra.getId())) {
+                resultado.add(publicacaoRelacionadaMapper.paraRepublicacaoPorHistoria(atual, outra));
+            }
+        }
+        return resultado;
     }
 
     @Transactional

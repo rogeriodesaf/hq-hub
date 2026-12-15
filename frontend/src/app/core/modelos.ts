@@ -561,15 +561,15 @@ export interface AssistenteFaqBase {
 }
 
 export interface PublicacaoRelacionada {
-  id: number;
+  id: number | null;
   edicaoOrigem: Edicao;
   edicaoDestino: Edicao;
   tipo: string;
   fonteExterna: string | null;
   urlOrigem: string | null;
   observacoes: string | null;
-  dataCriacao: string;
-  dataAtualizacao: string;
+  dataCriacao: string | null;
+  dataAtualizacao: string | null;
 }
 
 export type TipoConteudoEdicao =

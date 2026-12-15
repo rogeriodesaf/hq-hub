@@ -463,7 +463,7 @@ interface EdicaoDescoberta {
             @if (carregandoPublicacoes()) {
               <p class="texto-suave">Consultando republicações cadastradas...</p>
             } @else {
-              @for (publicacao of publicacoesRelacionadas(); track publicacao.id) {
+              @for (publicacao of publicacoesRelacionadas(); track publicacao.id ?? ('historia:' + publicacao.edicaoDestino.id)) {
                 <article class="publicacao-card">
                   <img
                     class="capa-publicacao"

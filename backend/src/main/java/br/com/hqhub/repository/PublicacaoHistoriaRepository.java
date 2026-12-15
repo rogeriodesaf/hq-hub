@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.time.LocalDate;
 
+import br.com.hqhub.entity.Edicao;
 import br.com.hqhub.entity.PublicacaoHistoria;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -44,6 +45,29 @@ public class PublicacaoHistoriaRepository implements PanacheRepository<Publicaca
 
     public List<PublicacaoHistoria> listarPorHistoria(Long historiaId) {
         return list("historia.id = ?1 order by edicaoPublicada.dataPublicacao asc", historiaId);
+    }
+
+    public List<Edicao> listarEdicoesBrasileirasComHistoriasEmComum(Long edicaoId) {
+        return entityManager.createQuery("""
+                select edicao
+                  from Edicao edicao
+                  join fetch edicao.serie serie
+                  join fetch serie.editora
+                 where edicao.id <> :edicaoId
+                   and serie.tipoSerie = br.com.hqhub.entity.TipoSerie.BRASILEIRA
+                   and edicao.id in (
+                       select outra.edicaoPublicada.id
+                         from PublicacaoHistoria atual
+                         join PublicacaoHistoria outra on outra.historia.id = atual.historia.id
+                        where atual.edicaoPublicada.id = :edicaoId
+                          and atual.historia.tipo = br.com.hqhub.entity.TipoConteudoEdicao.HISTORIA
+                          and atual.statusValidacao = br.com.hqhub.entity.StatusValidacao.APROVADA
+                          and outra.statusValidacao = br.com.hqhub.entity.StatusValidacao.APROVADA
+                   )
+                 order by serie.titulo, edicao.numero, edicao.id
+                """, Edicao.class)
+                .setParameter("edicaoId", edicaoId)
+                .getResultList();
     }
 
     public List<PublicacaoHistoria> listarPorEdicaoOriginalEPublicada(Long edicaoOriginalId, Long edicaoPublicadaId) {
