@@ -770,33 +770,44 @@ import {
                     <p class="aviso-precos-ofertas" role="status">Consultando ofertas e preços nas lojas...</p>
                   }
                   <div class="tabela-ofertas-rolagem" role="region" aria-labelledby="tituloComparadorOfertas" tabindex="0">
-                    <table class="tabela-ofertas" aria-labelledby="tituloComparadorOfertas">
-                      <thead>
-                        <tr><th scope="col">Loja</th><th scope="col">País</th><th scope="col">Preço</th><th scope="col">R$/pág</th><th scope="col">Disponibilidade</th><th scope="col">Atualizado em</th><th scope="col">Link</th></tr>
+                    <table class="tabela-ofertas" role="table" aria-labelledby="tituloComparadorOfertas">
+                      <thead role="rowgroup">
+                        <tr role="row"><th scope="col" role="columnheader">Loja</th><th scope="col" role="columnheader">País</th><th scope="col" role="columnheader">Preço</th><th scope="col" role="columnheader">R$/pág</th><th scope="col" role="columnheader">Disponibilidade</th><th scope="col" role="columnheader">Atualizado em</th><th scope="col" role="columnheader">Link</th></tr>
                       </thead>
-                      <tbody>
+                      <tbody role="rowgroup">
                         @for (loja of lojasParaConsultar(); track loja.nome) {
-                          <tr [class.melhor-oferta]="menorPrecoDetalhe() === loja">
-                            <th scope="row">
+                          <tr role="row" [class.melhor-oferta]="menorPrecoDetalhe() === loja">
+                            <th scope="row" role="rowheader" class="oferta-loja">
                               {{ loja.nome }}
                               @if (menorPrecoDetalhe() === loja) { <small class="melhor-preco-rotulo">Melhor preço</small> }
                               @if (loja.vendedor) { <small>Vendido por {{ loja.vendedor }}</small> }
                             </th>
-                            <td>{{ loja.pais || '—' }}</td>
-                            <td>
+                            <td role="cell" class="oferta-pais">
+                              <span class="rotulo-oferta-mobile" aria-hidden="true">País</span>
+                              {{ loja.pais || '—' }}
+                            </td>
+                            <td role="cell" class="oferta-preco">
+                              <span class="rotulo-oferta-mobile" aria-hidden="true">Preço</span>
                               @if (loja.preco != null) { <strong>{{ formatarMoeda(loja.preco) }}</strong> }
                               @else { <span>{{ loja.linkId == null ? 'Não monitorado' : 'Sem preço' }}</span> }
                               @if (loja.percentualEconomia != null) { <small>{{ loja.percentualEconomia }}% abaixo do preço de capa</small> }
                               @if (loja.tipoOferta) { <small>{{ rotuloTipoOferta(loja.tipoOferta) }}</small> }
                               @if (loja.acessoRestrito && loja.acessoRestrito !== 'ALL') { <small>{{ rotuloAcessoOferta(loja.acessoRestrito) }}</small> }
                             </td>
-                            <td>{{ loja.precoPorPagina == null ? '—' : formatarMoeda(loja.precoPorPagina) }}</td>
-                            <td>{{ loja.disponibilidade ? rotuloDisponibilidadeOferta(loja.disponibilidade) : '—' }}</td>
-                            <td>
+                            <td role="cell" class="oferta-pagina">
+                              <span class="rotulo-oferta-mobile" aria-hidden="true">Preço por página</span>
+                              {{ loja.precoPorPagina == null ? '—' : formatarMoeda(loja.precoPorPagina) }}
+                            </td>
+                            <td role="cell" class="oferta-estoque">
+                              <span class="rotulo-oferta-mobile" aria-hidden="true">Disponibilidade</span>
+                              {{ loja.disponibilidade ? rotuloDisponibilidadeOferta(loja.disponibilidade) : '—' }}
+                            </td>
+                            <td role="cell" class="oferta-atualizacao">
+                              <span class="rotulo-oferta-mobile" aria-hidden="true">Atualizado em</span>
                               {{ loja.consultadoEm ? (loja.consultadoEm | date:'dd/MM/yyyy') : '—' }}
                               @if (loja.omnibus) { <small>Fonte: Omnibus Ninja</small> }
                             </td>
-                            <td>
+                            <td role="cell" class="oferta-link">
                               <a [href]="loja.url" target="_blank" [attr.rel]="loja.parceiro ? 'sponsored noopener noreferrer' : 'noopener noreferrer'" [attr.aria-label]="loja.acao + ' — ' + loja.nome">{{ loja.acao }} <svg lucideArrowUpRight size="14" aria-hidden="true"></svg></a>
                             </td>
                           </tr>

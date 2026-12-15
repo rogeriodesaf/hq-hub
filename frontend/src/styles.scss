@@ -551,6 +551,7 @@ img {
 }
 
 .bloco-compra {
+  container: comparador-ofertas / inline-size;
   margin-top: 12px;
   padding: 12px 14px;
   border: 1px solid var(--borda);
@@ -592,9 +593,8 @@ img {
 .tabela-ofertas-rolagem:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
 .tabela-ofertas { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .tabela-ofertas th,
-.tabela-ofertas td { padding: 10px 12px; text-align: left; vertical-align: top; }
+.tabela-ofertas td { padding: 10px 7px; text-align: left; vertical-align: top; }
 .tabela-ofertas thead { background: var(--superficie-2); }
-.tabela-ofertas thead th { white-space: nowrap; }
 .tabela-ofertas tbody tr { border-top: 1px solid var(--borda); }
 .tabela-ofertas tbody th { min-width: 7.5rem; }
 .tabela-ofertas td:nth-child(3),
@@ -605,6 +605,63 @@ img {
 .tabela-ofertas .melhor-oferta th { box-shadow: inset 3px 0 var(--marca); }
 .tabela-ofertas .melhor-preco-rotulo { color: var(--marca-escura); font-weight: 800; }
 .tabela-ofertas a { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rotulo-oferta-mobile { display: none; }
+
+@container comparador-ofertas (max-width: 41rem) {
+  .tabela-ofertas-rolagem { overflow: visible; border: 0; }
+  .tabela-ofertas,
+  .tabela-ofertas tbody { display: block; }
+  .tabela-ofertas thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabela-ofertas tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "loja loja" "preco pagina" "estoque atualizacao" "pais link";
+    gap: 10px 12px;
+    padding: 12px;
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+  }
+  .tabela-ofertas tbody tr + tr { margin-top: 8px; }
+  .tabela-ofertas tbody th,
+  .tabela-ofertas tbody td {
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tabela-ofertas .oferta-loja { grid-area: loja; font-size: 0.95rem; }
+  .tabela-ofertas .oferta-pais { grid-area: pais; align-self: center; }
+  .tabela-ofertas .oferta-preco { grid-area: preco; }
+  .tabela-ofertas .oferta-pagina { grid-area: pagina; }
+  .tabela-ofertas .oferta-estoque { grid-area: estoque; }
+  .tabela-ofertas .oferta-atualizacao { grid-area: atualizacao; }
+  .tabela-ofertas .oferta-link { grid-area: link; }
+  .tabela-ofertas .melhor-oferta { border-color: var(--marca); }
+  .tabela-ofertas .melhor-oferta th { box-shadow: none; }
+  .tabela-ofertas .oferta-link a {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+    padding: 4px 8px;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    text-align: center;
+    white-space: normal;
+  }
+  .tabela-ofertas .oferta-link svg { flex-shrink: 0; }
+  .rotulo-oferta-mobile {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--texto-suave);
+    font-size: 0.77rem;
+  }
+}
 
 .compartilhar-consulta-catalogo {
   display: flex;
